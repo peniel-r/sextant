@@ -1,0 +1,3 @@
+// The lowest number is the icon in Explorer. win.c3 loads the same one for the window and for notifications.
+1 ICON "assets/sextant.ico"
+1 24 "assets/sextant.manifest"

@@ -1,0 +1,261 @@
+// The apps of this PC and their icons. The Apps folder of Windows has both the Start menu and the Store. Reading takes a
+// while, so threads do it. They send what they found to the window, which owns it from then on.
+module sextant::shell;
+import sextant::files, sextant::match, sextant::win, std::os::win32, std::collections::list, std::thread;
+
+struct App
+{
+	String name; // Owned, as is the id
+	String id;   // Its name in the Apps folder
+	Name key;
+	void* picture; // Belongs to render
+	bool is_asked; // Its icon is on its way, or there is none
+}
+
+struct Icon
+{
+	String id;     // Owned, as are the pixels
+	uint[] pixels; // BGRA, multiplied, from the top. Empty if there is none
+	int size;
+}
+
+alias Apps = List{App};
+alias Icons = List{Icon};
+
+struct Size @private { int width; int height; }
+struct BitmapInfo @private { uint size; int width; int height; ushort planes; ushort bits; uint compression; uint[5] more; uint[3] masks; }
+struct Bitmap @private { int type; int width; int height; int row; ushort planes; ushort bits; void* data; }
+
+extern fn int co_initialize(void* reserved, uint mode) @cname("CoInitializeEx") @private;
+extern fn void co_uninitialize() @cname("CoUninitialize") @private;
+extern fn void co_task_free(void* memory) @cname("CoTaskMemFree") @private;
+extern fn int known_item(Win32_GUID* folder, uint flags, void* token, Win32_GUID* id, void** out) @cname("SHGetKnownFolderItem") @private;
+extern fn int item_from_name(WString name, void* context, Win32_GUID* id, void** out) @cname("SHCreateItemFromParsingName") @private;
+extern fn int get_object(void* object, int size, void* out) @cname("GetObjectW") @private;
+extern fn int get_pixels(void* dc, void* bitmap, uint first, uint rows, void* pixels, BitmapInfo* info, uint usage) @cname("GetDIBits") @private;
+extern fn void* shell_execute(win::Window window, WString verb, WString file, WString parameters, WString folder, int show) @cname("ShellExecuteW") @private;
+extern fn Win32_BOOL allow_front(uint process) @cname("AllowSetForegroundWindow") @private;
+
+const Win32_GUID APPS_FOLDER @private = { 0x1e87508d, 0x89c2, 0x42f0, x"8a7e645a0f50ca58" };
+const Win32_GUID ENUM_ITEMS @private = { 0x94f60519, 0x2850, 0x4924, x"aa5ad15e84868039" };
+const Win32_GUID ID_ENUM @private = { 0x70629033, 0xe363, 0x4a28, x"a5670db78006e6d7" };
+const Win32_GUID ID_ITEM @private = { 0x43826d1e, 0xe718, 0x42ee, x"bc55a1e261c37bfe" };
+const Win32_GUID ID_IMAGES @private = { 0xbcc18b79, 0xba16, 0x442f, x"80c48a59c30c463b" };
+
+macro call(void* object, int $slot, $Method, ...) @private => (($Method)(*(void***)object)[$slot])(object, ...$vaarg);
+alias Release @private = fn uint(void*);
+alias Bind @private = fn int(void*, void*, Win32_GUID*, Win32_GUID*, void**);
+alias NextItem @private = fn int(void*, uint, void**, uint*);
+alias GetName @private = fn int(void*, int, Char16**);
+alias GetImage @private = fn int(void*, Size, int, void**);
+
+fn void release(void* object) @private
+{
+	if (object) call(object, 2, Release);
+}
+
+fn void free_apps(Apps* apps)
+{
+	foreach (&one : *apps)
+	{
+		files::set_text(&one.name, "");
+		files::set_text(&one.id, "");
+	}
+	apps.free();
+}
+
+fn void free_icons(Icons* icons)
+{
+	foreach (&icon : *icons)
+	{
+		files::set_text(&icon.id, "");
+		if (icon.pixels.len > 0) mem::free(icon.pixels.ptr);
+	}
+	icons.free();
+}
+
+const sz THREAD_POOL @private = 16 * 1024; // C3 gives only the first thread temporary memory by itself
+
+// ---- Reading the apps
+
+fn bool start_reading(win::Window window)
+{
+	Thread thread;
+	if (catch thread.create(&read_on_thread, window)) return false;
+	thread.detach();
+	return true;
+}
+
+fn int read_on_thread(void* window) @private
+{
+	co_initialize(null, 2);
+	defer co_uninitialize();
+	Apps* apps = mem::new(Apps);
+	apps.init(mem, 256);
+	@pool_init(mem, THREAD_POOL) { read_apps(apps); };
+	if (!win32::postMessageW((win::Window)window, win::WM_APPS, 0, (Win32_LPARAM)(uptr)apps))
+	{
+		free_apps(apps);
+		mem::free(apps);
+	}
+	return 0;
+}
+
+fn void read_apps(Apps* apps)
+{
+	void* folder;
+	void* items;
+	if (known_item(&&APPS_FOLDER, 0, null, &&ID_ITEM, &folder) < 0) return;
+	defer release(folder);
+	if (call(folder, 3, Bind, null, &&ENUM_ITEMS, &&ID_ENUM, &items) < 0) return;
+	defer release(items);
+	while (true)
+	{
+		void* item;
+		if (call(items, 3, NextItem, 1, &item, null) != 0) break;
+		@pool()
+		{
+			String name = name_of(item, 0);
+			String id = name_of(item, (int)0x80018001);
+			// Uninstallers are in the Start menu, too. Nobody wants to start one by mistake
+			String small = name.to_lower_tcopy();
+			bool is_wanted = name.len > 0 && id.len > 0 && !small.starts_with("uninstall") && !small.starts_with("desinstalar");
+			if (is_wanted)
+			{
+				App one = { .key = match::prepare(name) };
+				files::set_text(&one.name, name);
+				files::set_text(&one.id, id);
+				apps.push(one);
+			}
+		};
+		release(item);
+	}
+}
+
+fn String name_of(void* item, int kind) @private // Temporary
+{
+	Char16* name;
+	if (call(item, 5, GetName, kind, &name) < 0) return "";
+	defer co_task_free(name);
+	return string::tfrom_wstring((WString)name) ?? "";
+}
+
+// ---- Icons
+
+struct IconJob @private
+{
+	win::Window window;
+	int size;
+	List{String} ids;
+}
+
+fn bool start_icons(win::Window window, String[] ids, int size) // Copies the ids
+{
+	IconJob* job = mem::new(IconJob);
+	*job = { .window = window, .size = size };
+	job.ids.init(mem);
+	foreach (id : ids) job.ids.push(id.copy(mem));
+	Thread thread;
+	if (catch thread.create(&icons_on_thread, job))
+	{
+		free_job(job);
+		return false;
+	}
+	thread.detach();
+	return true;
+}
+
+fn void free_job(IconJob* job) @private
+{
+	foreach (id : job.ids) id.free(mem);
+	job.ids.free();
+	mem::free(job);
+}
+
+fn int icons_on_thread(void* data) @private
+{
+	IconJob* job = data;
+	defer free_job(job);
+	co_initialize(null, 2);
+	defer co_uninitialize();
+	Icons* icons = mem::new(Icons);
+	icons.init(mem);
+	@pool_init(mem, THREAD_POOL)
+	{
+		foreach (id : job.ids)
+		{
+			Icon icon = { .size = job.size };
+			files::set_text(&icon.id, id);
+			@pool()
+			{
+				icon.pixels = read_icon(string::tformat(`shell:AppsFolder\%s`, id), job.size);
+			};
+			icons.push(icon);
+		}
+	};
+	if (!win32::postMessageW(job.window, win::WM_ICONS, 0, (Win32_LPARAM)(uptr)icons))
+	{
+		free_icons(icons);
+		mem::free(icons);
+	}
+	return 0;
+}
+
+fn uint[] read_icon(String path, int size) // Owned by the caller. Empty if there is none
+{
+	void* images;
+	void* bitmap;
+	WString? wide = path.to_temp_wstring();
+	if (catch wide) return {};
+	if (item_from_name(wide, null, &&ID_IMAGES, &images) < 0) return {};
+	defer release(images);
+	const int ONLY_ICON = 4;
+	if (call(images, 3, GetImage, (Size) { size, size }, ONLY_ICON, &bitmap) < 0) return {};
+	defer win32::deleteObject((Win32_HGDIOBJ)bitmap);
+	Bitmap found;
+	if (get_object(bitmap, Bitmap::size, &found) == 0 || found.width != size || found.height != size) return {};
+	uint[] pixels = mem::new_array(uint, (sz)size * size);
+	BitmapInfo info = { .size = 40, .width = size, .height = -size, .planes = 1, .bits = 32 };
+	Win32_HDC dc = win32::getDC(null);
+	int rows = get_pixels(dc, bitmap, 0, (uint)size, pixels.ptr, &info, 0);
+	win32::releaseDC(null, dc);
+	if (rows == size)
+	{
+		multiply(pixels);
+		return pixels;
+	}
+	mem::free(pixels.ptr);
+	return {};
+}
+
+fn void multiply(uint[] pixels) // Unless it was done already. That shows when no color is brighter than its opacity
+{
+	bool is_done = true;
+	bool is_empty = true;
+	foreach (p : pixels)
+	{
+		uint a = p >> 24;
+		if (a > 0) is_empty = false;
+		if ((p & 0xFF) > a || (p >> 8 & 0xFF) > a || (p >> 16 & 0xFF) > a) is_done = false;
+	}
+	if (is_done) return;
+	foreach (&p : pixels)
+	{
+		uint a = is_empty ? 255 : *p >> 24;
+		uint r = ((*p >> 16 & 0xFF) * a + 127) / 255;
+		uint g = ((*p >> 8 & 0xFF) * a + 127) / 255;
+		uint b = ((*p & 0xFF) * a + 127) / 255;
+		*p = a << 24 | r << 16 | g << 8 | b;
+	}
+}
+
+// ---- Starting
+
+fn bool start_app(String id) => @pool()
+{
+	const uint ANY_PROCESS = 0xFFFFFFFF;
+	WString? wide = string::tformat(`shell:AppsFolder\%s`, id).to_temp_wstring();
+	if (catch wide) return false;
+	allow_front(ANY_PROCESS); // The new window comes to the front
+	return (uptr)shell_execute(null, null, wide, null, null, 1) > 32;
+}

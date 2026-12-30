@@ -1,0 +1,310 @@
+// What Sextant needs from Windows, apart from drawing and the shell.
+module sextant::win;
+import sextant::keys, sextant::look, std::os::win32;
+
+alias Window = Win32_HWND;
+
+struct ContrastTheme @private { uint size; uint flags; Char16* name; }
+struct Margins @private { int left; int right; int top; int bottom; }
+
+extern fn Win32_BOOL parameters_info(uint action, uint size, void* value, uint flags) @cname("SystemParametersInfoW") @private;
+extern fn uint system_color(int index) @cname("GetSysColor") @private;
+extern fn int extend_frame(Window window, Margins* margins) @cname("DwmExtendFrameIntoClientArea") @private;
+extern fn int set_attribute(Window window, uint attribute, void* value, uint size) @cname("DwmSetWindowAttribute") @private;
+extern fn Win32_LRESULT send_message(Window window, uint message, Win32_WPARAM w, Win32_LPARAM l) @cname("SendMessageW") @private;
+extern fn int dwm_flush() @cname("DwmFlush") @private;
+extern fn Win32_BOOL query_counter(long* value) @cname("QueryPerformanceCounter") @private;
+extern fn Win32_BOOL query_frequency(long* value) @cname("QueryPerformanceFrequency") @private;
+extern fn void co_task_free(void* memory) @cname("CoTaskMemFree") @private;
+extern fn Win32_BOOL notify_icon(uint message, NotifyIcon* data) @cname("Shell_NotifyIconW") @private;
+extern fn Win32_BOOL register_hotkey(Window window, int id, uint modifiers, uint key) @cname("RegisterHotKey") @private;
+extern fn Win32_BOOL unregister_hotkey(Window window, int id) @cname("UnregisterHotKey") @private;
+extern fn void* create_menu() @cname("CreatePopupMenu") @private;
+extern fn Win32_BOOL append_menu(void* menu, uint flags, usz id, WString text) @cname("AppendMenuW") @private;
+extern fn int track_menu(void* menu, uint flags, int x, int y, int reserved, Window window, void* rect) @cname("TrackPopupMenu") @private;
+extern fn Win32_BOOL destroy_menu(void* menu) @cname("DestroyMenu") @private;
+extern fn uint module_name(void* library, Char16* path, uint size) @cname("GetModuleFileNameW") @private;
+extern fn int set_value(Win32_HKEY key, WString path, WString name, uint type, void* data, uint size) @cname("RegSetKeyValueW") @private;
+extern fn int delete_value(Win32_HKEY key, WString path, WString name) @cname("RegDeleteKeyValueW") @private;
+extern fn void* named_mutex(void* security, Win32_BOOL owns, WString name) @cname("CreateMutexW") @private;
+extern fn uint last_error() @cname("GetLastError") @private;
+extern fn Window find_window(WString type, WString title) @cname("FindWindowW") @private;
+extern fn Win32_BOOL allow_front(uint process) @cname("AllowSetForegroundWindow") @private;
+
+const Win32_HKEY CURRENT_USER @private = (Win32_HKEY)(uptr)0x80000001;
+
+fn double seconds() // Since some time, exact
+{
+	long count;
+	long frequency;
+	query_counter(&count);
+	query_frequency(&frequency);
+	return (double)count / (double)frequency;
+}
+
+extern fn Win32_BOOL process_times(void* process, ulong* created, ulong* ended, ulong* kernel, ulong* user) @cname("GetProcessTimes") @private;
+extern fn void precise_time(ulong* time) @cname("GetSystemTimePreciseAsFileTime") @private;
+
+fn double seconds_since_start() // Of the program
+{
+	ulong[4] times;
+	ulong now;
+	process_times((void*)(uptr)-1, &times[0], &times[1], &times[2], &times[3]);
+	precise_time(&now);
+	return (double)(now - times[0]) / 1e7;
+}
+
+fn void wait_for_screen() => dwm_flush();
+
+// ---- How the user has set up Windows
+
+struct Look
+{
+	Palette palette;
+	bool is_animated;
+	bool is_translucent;
+	float text_scale;
+}
+
+fn bool Look.is_same(&self, Look* other)
+{
+	return self.is_animated == other.is_animated && self.is_translucent == other.is_translucent && self.text_scale == other.text_scale
+		&& self.palette.is_same(&other.palette);
+}
+
+fn uint read_number(String key, String name, uint otherwise) @private => @pool()
+{
+	uint value;
+	uint size = 4;
+	const uint AS_NUMBER = 0x10;
+	WString wide_key = key.to_temp_wstring()!!;
+	return win32::regGetValueW(CURRENT_USER, wide_key, name.to_temp_wstring()!!, AS_NUMBER, null, &value, &size) == 0 ? value : otherwise;
+}
+
+fn uint from_bgr(uint color) @private => 0xFF000000 | (color & 0xFF) << 16 | (color & 0xFF00) | (color >> 16 & 0xFF);
+
+// --look light,accent=FFE600,scale=1.5 tries another setting of Windows without changing it. For tests
+String pretended;
+
+fn String pretend(String name) @private // The value of one of them, or its own name if it has none, or empty
+{
+	foreach (part : pretended.tsplit(","))
+	{
+		if (part == name) return part;
+		if (part.starts_with(name) && part.len > name.len && part[name.len] == '=') return part[name.len + 1..];
+	}
+	return "";
+}
+
+fn float pretended_scale() => @pool()
+{
+	return (float)(pretend("scale").to_double() ?? 0);
+}
+
+fn Look look_now() => @pool()
+{
+	const String PERSONALIZE = `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`;
+	Look look = { .is_animated = true, .is_translucent = read_number(PERSONALIZE, "EnableTransparency", 1) != 0 };
+	Win32_BOOL animates = 1;
+	if (parameters_info(0x1042, 0, &animates, 0)) look.is_animated = animates != 0;
+	look.text_scale = (float)read_number(`Software\Microsoft\Accessibility`, "TextScaleFactor", 100) / 100;
+	if (look.text_scale < 1 || look.text_scale > 2.25f) look.text_scale = 1;
+
+	if (pretend("still").len > 0) look.is_animated = false;
+	if (pretend("opaque").len > 0) look.is_translucent = false;
+
+	ContrastTheme theme = { .size = ContrastTheme::size };
+	bool is_pretended = pretend("contrast").len > 0;
+	if (is_pretended || (parameters_info(0x42, theme.size, &theme, 0) && theme.flags & 1))
+	{
+		uint background = is_pretended ? 0xFF2D3236 : from_bgr(system_color(5)); // As "Dusk"
+		uint text = is_pretended ? 0xFFFFFFFF : from_bgr(system_color(8));
+		uint chosen = is_pretended ? 0xFFA1BFDE : from_bgr(system_color(13));
+		uint on_chosen = is_pretended ? 0xFF212D3B : from_bgr(system_color(14));
+		look.is_animated = false;
+		look.is_translucent = false;
+		look.palette = {
+			.is_contrast = true, .is_dark = look::luminance(background) < 0.2f,
+			.pastel = background, .well = background, .field = background, .frost = background, .text = text, .muted = text,
+			.hairline = text, .accent = chosen, .on_accent = on_chosen, .negative = text,
+			.ink = text
+		};
+		return look;
+	}
+	bool is_dark = read_number(PERSONALIZE, "AppsUseLightTheme", 1) == 0;
+	if (pretend("light").len > 0) is_dark = false;
+	if (pretend("dark").len > 0) is_dark = true;
+	uint accent = from_bgr(read_number(`Software\Microsoft\Windows\DWM`, "AccentColor", 0xFFD47800));
+	String other = pretend("accent");
+	if (other.len > 0) accent = (uint)(other.to_uint(16) ?? 0) | 0xFF000000;
+	look.palette = look::palette_create(accent, is_dark);
+	return look;
+}
+
+fn void set_backdrop(Window window, Look* look) // Behind the header and the footer
+{
+	Win32_BOOL is_dark = look.palette.is_dark ? 1 : 0;
+	int type = look.is_translucent ? 3 : 1; // Acrylic or nothing
+	int round = 2;
+	int small = 3;
+	Margins all = { -1, -1, -1, -1 };
+	Margins none;
+	extend_frame(window, look.is_translucent ? &all : &none);
+	set_attribute(window, 20, &is_dark, 4);
+	set_attribute(window, 33, look.is_translucent ? &small : &round, 4);
+	set_attribute(window, 38, &type, 4);
+	if (!look.is_translucent) return;
+	// Windows only begins to draw it when the corners change after this. Found out for Brim
+	send_message(window, WM_NCACTIVATE, 1, 0);
+	dwm_flush();
+	set_attribute(window, 33, &round, 4);
+}
+
+// ---- The program
+
+fn String app_data() // Temporary
+{
+	Win32_KNOWNFOLDERID id = { 0x3EB685DB, 0x65F9, 0x4CF6, x"A03AE3EF65729F3D" };
+	Win32_PWSTR path;
+	defer co_task_free(path);
+	if (win32::shGetKnownFolderPath(&id, 0, null, &path) != 0) return ".";
+	return string::tfrom_wstring((WString)path) ?? ".";
+}
+
+fn bool is_first() => @pool() // Otherwise the one that runs already is asked to open
+{
+	const uint EXISTS = 183;
+	named_mutex(null, 0, `Local\Sextant`.to_temp_wstring()!!); // Windows closes it with the program
+	if (last_error() != EXISTS) return true;
+	Window other = find_window("Sextant".to_temp_wstring()!!, null);
+	if (other)
+	{
+		allow_front(0xFFFFFFFF);
+		win32::postMessageW(other, WM_OPEN, 0, 0);
+	}
+	return false;
+}
+
+const String RUN @private = `Software\Microsoft\Windows\CurrentVersion\Run`;
+
+fn bool starts_with_windows() => @pool()
+{
+	uint size;
+	const uint AS_TEXT = 2;
+	return win32::regGetValueW(CURRENT_USER, RUN.to_temp_wstring()!!, "Sextant".to_temp_wstring()!!, AS_TEXT, null, null, &size) == 0;
+}
+
+fn void set_starts_with_windows(bool does) => @pool()
+{
+	WString path = RUN.to_temp_wstring()!!;
+	WString name = "Sextant".to_temp_wstring()!!;
+	if (!does)
+	{
+		delete_value(CURRENT_USER, path, name);
+		return;
+	}
+	Char16[1024] program;
+	uint length = module_name(null, &program[1], program.len - 3);
+	if (length == 0 || length >= program.len - 3) return;
+	program[0] = '"';
+	program[length + 1] = '"';
+	program[length + 2] = 0;
+	set_value(CURRENT_USER, path, name, 1, &program, (length + 3) * 2);
+}
+
+fn bool take_shortcut(Window window, int id, Shortcut shortcut) // False if another program has it
+{
+	const uint ONCE = 0x4000; // Not again while it is held down
+	uint modifiers = (shortcut.alt ? 1 : 0) | (shortcut.control ? 2 : 0) | (shortcut.shift ? 4 : 0) | (shortcut.windows ? 8 : 0);
+	unregister_hotkey(window, id);
+	return register_hotkey(window, id, modifiers | ONCE, shortcut.key) != 0;
+}
+
+// ---- The clipboard
+
+const uint UNICODE_TEXT @private = 13;
+
+fn String paste(Window window) // Temporary
+{
+	if (!win32::openClipboard(window)) return "";
+	defer win32::closeClipboard();
+	void* data = win32::getClipboardData(UNICODE_TEXT);
+	if (!data) return "";
+	void* text = win32::globalLock(data);
+	if (!text) return "";
+	defer win32::globalUnlock(data);
+	return string::tfrom_wstring((WString)text) ?? "";
+}
+
+fn void copy(Window window, String text) => @pool()
+{
+	Char16[]? wide = text.to_temp_utf16();
+	if (catch wide) return;
+	if (text.len == 0 || !win32::openClipboard(window)) return;
+	defer win32::closeClipboard();
+	win32::emptyClipboard();
+	void* data = win32::globalAlloc(2, (usz)(wide.len + 1) * 2);
+	if (!data) return;
+	Char16* to = win32::globalLock(data);
+	mem::copy(to, wide.ptr, wide.len * 2);
+	to[wide.len] = 0;
+	win32::globalUnlock(data);
+	if (!win32::setClipboardData(UNICODE_TEXT, data)) win32::globalFree(data);
+}
+
+// ---- The tray
+
+struct NotifyIcon @private
+{
+	uint size; Window window; uint id; uint flags; uint message; void* icon; Char16[128] tip; uint state; uint state_mask;
+	Char16[256] text; uint version; Char16[64] title; uint info_flags; char[16] guid; void* balloon;
+}
+
+fn void put_text(Char16[] field, String text) @private => @pool()
+{
+	Char16[]? wide = text.to_temp_utf16();
+	if (catch wide) return;
+	sz length = wide.len < field.len ? wide.len : field.len - 1;
+	foreach (i, c : wide[:length]) field[i] = c;
+	field[length] = 0;
+}
+
+fn NotifyIcon tray_icon(Window window) @private
+{
+	NotifyIcon icon = { .size = NotifyIcon::size, .window = window, .id = 1, .flags = 1 | 2 | 4, .message = WM_TRAY,
+	                    .icon = win32::loadIconW(win32::getModuleHandleW(null), (WString)(uptr)1) };
+	put_text(&icon.tip, "Sextant");
+	return icon;
+}
+
+fn void show_tray(Window window) => notify_icon(0, &&tray_icon(window));
+fn void hide_tray(Window window) => notify_icon(2, &&tray_icon(window));
+
+fn void notify(Window window, String text) // Next to the icon in the tray
+{
+	NotifyIcon icon = tray_icon(window);
+	icon.flags |= 0x10;
+	icon.info_flags = 4 | 0x80;
+	put_text(&icon.title, "Sextant");
+	put_text(&icon.text, text);
+	notify_icon(1, &icon);
+}
+
+enum Choice { NOTHING, OPEN, START_WITH_WINDOWS, EXIT }
+
+fn Choice ask_tray(Window window) => @pool() // A menu of Windows (W8)
+{
+	void* menu = create_menu();
+	defer destroy_menu(menu);
+	append_menu(menu, 0, (usz)Choice.OPEN.ordinal, "Open".to_temp_wstring()!!);
+	append_menu(menu, starts_with_windows() ? 8 : 0, (usz)Choice.START_WITH_WINDOWS.ordinal, "Start with Windows".to_temp_wstring()!!);
+	append_menu(menu, 0x800, 0, null);
+	append_menu(menu, 0, (usz)Choice.EXIT.ordinal, "Exit".to_temp_wstring()!!);
+	Win32_POINT at;
+	win32::getCursorPos(&at);
+	win32::setForegroundWindow(window); // Or the menu would stay when the user clicks elsewhere
+	const uint RETURNS = 0x100;
+	const uint RIGHT_BUTTON = 2;
+	int choice = track_menu(menu, RETURNS | RIGHT_BUTTON, at.x, at.y, 0, window, null);
+	return (Choice)choice;
+}

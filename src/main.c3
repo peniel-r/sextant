@@ -1,0 +1,360 @@
+// The window and its messages. It draws only when something has changed, and otherwise sleeps until Windows wakes it.
+module sextant;
+import sextant::accessible, sextant::app, sextant::files, sextant::look, sextant::render, sextant::settings, sextant::shell;
+import sextant::win, std::os::win32, std::io, std::math, std::sort;
+
+const int OPEN_SHORTCUT = 1;
+
+struct Main
+{
+	win::Window window;
+	win::Screen screen;
+	float scale;       // Physical pixels for one of ours, with the text size of Windows
+	bool is_drawn;     // The device is ready
+	bool is_visible;
+	bool is_tracking;  // The mouse is known to be inside
+	Char16 half;       // The first half of a character of two units
+	uint tray_was_made;
+	String folder;     // Of the settings
+	bool is_apart;     // --data: with settings of its own, next to an installed one
+	bool is_quiet;     // --quiet: does not take the focus, and stays when it loses it. For tests
+	bool is_bench;
+}
+
+Main main_window;
+
+fn int main(String[] arguments) @winmain
+{
+	Main* m = &main_window;
+	bool is_shown = false;
+	String typed;
+	for (sz i = 0; i < arguments.len; i++) // Without the name of the program: @winmain leaves it out
+	{
+		bool has_more = i + 1 < arguments.len;
+		switch (arguments[i])
+		{
+			case "--data": if (has_more) m.folder = arguments[++i].copy(mem);
+			case "--look": if (has_more) win::pretended = arguments[++i];
+			case "--type": if (has_more) typed = arguments[++i];
+			case "--show": is_shown = true;
+			case "--quiet": m.is_quiet = true;
+			case "--bench": m.is_bench = m.is_quiet = true;
+		}
+	}
+	m.is_apart = m.folder.len > 0;
+	if (!m.is_apart && !win::is_first()) return 0;
+	win::start_com();
+	app::start();
+	read_settings();
+	if (!open_window())
+	{
+		win::say("Sextant could not open its window.");
+		return 1;
+	}
+	if (!m.is_apart) set_up();
+	app::read_apps();
+	if (is_shown) show();
+	if (typed.len > 0) app::on_text(typed);
+	int code = m.is_bench ? bench() : run();
+	if (!m.is_apart) win::hide_tray(m.window);
+	save();
+	app::stop();
+	render::close();
+	m.folder.free(mem);
+	return code;
+}
+
+fn void set_up() // What only one of them can have
+{
+	Main* m = &main_window;
+	m.tray_was_made = win::tray_was_made();
+	win::show_tray(m.window);
+	if (win::take_shortcut(m.window, OPEN_SHORTCUT, app::app.settings.open)) return;
+	@pool()
+	{
+		String text = string::tformat(`%s belongs to another app. Close that app and start Sextant again, or change "open" in %s\settings.json`,
+			app::app.settings.open.text(), m.folder);
+		win::notify(m.window, text);
+	};
+}
+
+fn void read_settings() => @pool()
+{
+	Main* m = &main_window;
+	if (m.folder.len == 0) m.folder = string::format(mem, `%s\Sextant`, win::app_data());
+	app::app.settings.read(files::read(string::tformat(`%s\settings.json`, m.folder)));
+	app::app.picks.read(files::read(string::tformat(`%s\picks.jsonl`, m.folder)));
+}
+
+fn void save() => @pool()
+{
+	Main* m = &main_window;
+	win::make_folder(m.folder);
+	String path = string::tformat(`%s\settings.json`, m.folder);
+	if (!file::exists(path)) (void)files::replace(path, app::app.settings.write()); // So that it can be changed
+	if (!app::app.has_picked) return;
+	app::app.has_picked = false;
+	(void)files::replace(string::tformat(`%s\picks.jsonl`, m.folder), app::app.picks.write());
+}
+
+// ---- The window
+
+fn bool open_window()
+{
+	Main* m = &main_window;
+	m.window = win::create_window(&on_message, m.is_apart ? "SextantApart" : "Sextant");
+	if (!m.window) return false;
+	app::app.window = m.window;
+	win::set_backdrop(m.window, &app::app.look);
+	put_in_place();
+	m.is_drawn = @ok(render::open(m.window, physical(app::WIDTH), physical(app::HEIGHT), m.scale));
+	return m.is_drawn;
+}
+
+fn uint physical(float length) => (uint)math::max(1.0f, math::round(length * main_window.scale));
+
+fn void put_in_place() // On the screen with the pointer, a little above the middle
+{
+	Main* m = &main_window;
+	win::Screen screen = win::screen_of_pointer();
+	float scale = win::pretended_scale() > 0 ? win::pretended_scale() : screen.scale * app::app.look.text_scale;
+	// On a small screen everything is a little smaller, so that nothing is cut off
+	scale = math::min(scale, (float)screen.width / app::WIDTH, (float)screen.height / app::HEIGHT);
+	bool is_new = scale != m.scale;
+	m.scale = scale;
+	int width = (int)physical(app::WIDTH);
+	int height = (int)physical(app::HEIGHT);
+	win::place(m.window, screen.x + (screen.width - width) / 2, screen.y + (screen.height - height) * 2 / 5, width, height);
+	if (!is_new || !m.is_drawn) return;
+	app::drop_pictures();
+	if (catch render::resize((uint)width, (uint)height, scale)) reopen();
+}
+
+fn void reopen() // The device was lost
+{
+	Main* m = &main_window;
+	app::drop_pictures();
+	render::close();
+	m.is_drawn = @ok(render::open(m.window, physical(app::WIDTH), physical(app::HEIGHT), m.scale));
+	app::app.is_dirty = true;
+}
+
+fn void show()
+{
+	Main* m = &main_window;
+	put_in_place();
+	app::open();
+	draw(); // Before it is shown, so it never shows what was there the last time
+	m.is_visible = true;
+	win::show(m.window, !m.is_quiet);
+}
+
+fn void draw()
+{
+	if (!main_window.is_drawn) return;
+	if (catch app::frame()) reopen();
+	accessible::tell();
+	win::place_candidates(main_window.window, app::app.caret, main_window.scale);
+}
+
+fn void hide_if_done()
+{
+	Main* m = &main_window;
+	if (app::app.is_open || app::app.shown > 0) return;
+	m.is_visible = false;
+	win::hide(m.window);
+	save();
+}
+
+fn int run()
+{
+	Main* m = &main_window;
+	while (true)
+	{
+		while (try message = win::next_message())
+		{
+			if (!message) return 0;
+		}
+		if (m.is_visible && (app::app.is_dirty || app::app.is_moving))
+		{
+			draw();
+			hide_if_done();
+			if (m.is_visible && app::app.is_moving)
+			{
+				win::wait_for_screen(); // One frame for each picture of the screen
+				continue;
+			}
+			if (m.is_visible && app::app.is_dirty) continue;
+		}
+		win::wait();
+	}
+}
+
+// ---- Messages
+
+fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM w, Win32_LPARAM l) => @pool()
+{
+	Main* m = &main_window;
+	if (m.window == null) return win32::defWindowProcW(window, message, w, l);
+	if (message == m.tray_was_made && message != 0)
+	{
+		win::show_tray(window);
+		return 0;
+	}
+	float x = (float)(short)(l & 0xFFFF) / m.scale;
+	float y = (float)(short)(l >> 16 & 0xFFFF) / m.scale;
+	switch (message)
+	{
+		case win::WM_HOTKEY:
+			if (app::app.is_open) { app::close(); } else { show(); }
+			return 0;
+		case win::WM_OPEN:
+			if (!app::app.is_open) show();
+			return 0;
+		case win::WM_TRAY:
+			on_tray((uint)l & 0xFFFF);
+			return 0;
+		case win::WM_APPS:
+			app::on_apps((Apps*)(uptr)l);
+			return 0;
+		case win::WM_ICONS:
+			app::on_icons((Icons*)(uptr)l);
+			return 0;
+		case win::WM_ACTIVATE:
+			if ((w & 0xFFFF) == 0 && !m.is_quiet && app::app.is_open) app::close();
+			return 0;
+		case win::WM_SYSCOMMAND:
+			if ((w & 0xFFF0) == 0xF100) return 0; // Letting go of Alt after the shortcut would wait for a menu
+		case win32::WM_MOUSEMOVE:
+			if (!m.is_tracking)
+			{
+				win::track_mouse(window);
+				m.is_tracking = true;
+			}
+			if (app::on_mouse_move(x, y)) app::app.is_dirty = true;
+			return 0;
+		case win32::WM_MOUSELEAVE:
+			m.is_tracking = false;
+			app::on_mouse_leave();
+			return 0;
+		case win32::WM_LBUTTONDOWN:
+		case win::WM_LBUTTONDBLCLK:
+			win::capture(window);
+			app::on_mouse_down(x, y, message == win::WM_LBUTTONDBLCLK);
+			return 0;
+		case win32::WM_LBUTTONUP:
+			app::on_mouse_up(x, y);
+			win::release_capture();
+			return 0;
+		case win32::WM_CAPTURECHANGED:
+			app::app.is_selecting = false;
+			app::app.pressed = 0;
+			app::app.is_dirty = true;
+			return 0;
+		case win32::WM_MOUSEWHEEL:
+			app::on_wheel((float)(short)(w >> 16 & 0xFFFF) / 120);
+			return 0;
+		case win32::WM_KEYDOWN:
+			if (app::on_key((win::Key)(int)w, win::is_down(CONTROL), win::is_down(SHIFT))) return 0;
+		case win32::WM_CHAR:
+			on_unit((Char16)w);
+			return 0;
+		case win32::WM_PAINT:
+			win::validate(window);
+			app::app.is_dirty = true;
+			return 0;
+		case win::WM_ERASEBKGND: return 1;
+		case win::WM_NCACTIVATE: return win32::defWindowProcW(window, message, 1, l); // The backdrop stays
+		case win::WM_SETTINGCHANGE:
+		case win32::WM_DWMCOLORIZATIONCOLORCHANGED:
+		case win::WM_THEMECHANGED:
+			if (!app::on_look_changed()) return 0;
+			win::set_backdrop(window, &app::app.look);
+			if (m.is_visible) put_in_place();
+			return 0;
+		case win::WM_GETOBJECT:
+			Win32_LRESULT? provider = accessible::answer(window, w, l);
+			if (try provider) return provider;
+		case win32::WM_CLOSE:
+			win32::postQuitMessage(0);
+			return 0;
+	}
+	return win32::defWindowProcW(window, message, w, l);
+}
+
+fn void on_unit(Char16 unit)
+{
+	Main* m = &main_window;
+	if (unit < 0x20 || unit == 0x7F) return;
+	if (unit >= 0xD800 && unit < 0xDC00)
+	{
+		m.half = unit;
+		return;
+	}
+	Char16[2] units = { m.half, unit };
+	bool is_pair = m.half != 0 && unit >= 0xDC00 && unit < 0xE000;
+	m.half = 0;
+	String? text = string::tfrom_utf16(is_pair ? units[:2] : units[1:1]);
+	if (try text) app::on_text(text);
+}
+
+fn void on_tray(uint event)
+{
+	Main* m = &main_window;
+	if (event == win32::WM_LBUTTONUP && !app::app.is_open) show();
+	if (event != win32::WM_RBUTTONUP) return;
+	switch (win::ask_tray(m.window))
+	{
+		case OPEN: show();
+		case START_WITH_WINDOWS: win::set_starts_with_windows(!win::starts_with_windows());
+		case EXIT: win32::postQuitMessage(0);
+		default: break;
+	}
+}
+
+// ---- Measuring, for tools/bench.ps1
+
+fn void settle(double seconds) // Handles what the threads send
+{
+	double end = win::seconds() + seconds;
+	while (win::seconds() < end)
+	{
+		while (try win::next_message());
+		if (main_window.is_visible && app::app.is_dirty) draw();
+		win32::sleep(5);
+	}
+}
+
+fn int bench()
+{
+	const int TIMES = 20;
+	double[TIMES] opening;
+	settle(3);
+	foreach (i, &took : opening)
+	{
+		app::app.is_open = false;
+		win::hide(main_window.window);
+		settle(0.1);
+		double begin = win::seconds();
+		show();
+		*took = win::seconds() - begin;
+	}
+	sort::quicksort(&opening);
+	settle(1);
+	double begin = win::seconds();
+	const int FRAMES = 200;
+	double drawing;
+	for (int i = 0; i < FRAMES; i++)
+	{
+		if (i % 20 == 0) app::on_key(PAGE_DOWN, false, false);
+		double from = win::seconds();
+		draw();
+		drawing += win::seconds() - from;
+		win::wait_for_screen();
+	}
+	double from = win::seconds();
+	app::on_text("s");
+	double search = win::seconds() - from;
+	io::printfn(`{"open_ms":%.1f,"frame_ms":%.2f,"search_ms":%.2f,"apps":%d}`, opening[TIMES / 2] * 1000, drawing * 1000 / FRAMES, search * 1000, app::app.apps.len());
+	return 0;
+}

@@ -1,0 +1,37 @@
+# Sextant
+
+A launcher for Windows 11 in C3. Read [the design](docs/superpowers/specs/2026-12-30-sextant-design.md) before you change how something works, [the plan](PLAN.md) for what is done and next, and `D:\repo\AppDesign\AGENTS.md` before you change what the user sees. Name the rule if you deviate from it.
+
+## Commands
+
+- `./build.ps1 test` after each change, `-Filter name` for some of them.
+- `./build.ps1 check` before a commit.
+- `./build.ps1 run` starts it with settings of its own in `build/data`: no shortcut and no icon in the tray, so it does not get in the way of an installed one.
+- `--data folder --show --quiet --type text` shows it with a text typed, without taking the focus. `--look light,accent=FFE600,scale=1.5` tries other settings of Windows: `light`, `dark`, `contrast`, `still`, `opaque`, `accent`, `scale`.
+
+## Never
+
+- Commit, push, make a repository on GitHub or publish a release without being asked. Only a person runs `publish`.
+- Add GitHub Actions or another hosted build.
+- Raise a budget, disable a warning or skip a check to make something pass.
+- Keep what a program has marked as private on the clipboard.
+- Use the network.
+
+## Where things are
+
+| | |
+| --- | --- |
+| `src/data` | Matching, what was picked, shortcuts, settings, files. Knows nothing of windows. Every change needs a test |
+| `src/look` | Colors and springs of AppDesign |
+| `src/render` | The only place that knows Direct2D. Interfaces are called by their slot; compare with the headers of the SDK |
+| `src/ui` | `app.c3` what the user does, `draw.c3` one frame, `widgets.c3`. `edit.c3` and `parts.c3` need no window |
+| `src/win` | Windows: messages, tray, the apps and their icons, UI Automation |
+
+## Rules
+
+- Everything that is drawn and can be used goes through `add_part`. So mouse, keyboard and screen readers get it at the same time.
+- Draw only when something changed (`is_dirty`, `is_moving`). No timers.
+- What can take longer than a frame runs on a thread that ends afterwards. It sends its result to the window as a message, and the window owns it from then on.
+- A spring for what moves, `fade` for color. Set only `target` and `rate` midway.
+- Memory of a frame or a message comes from `tmem`. A `List` needs `init(mem)`, or it takes temporary memory. Texts of a struct are changed with `files::set_text`.
+- Say after a change what you did not try, with the list in AppDesign.

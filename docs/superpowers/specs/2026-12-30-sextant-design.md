@@ -1,0 +1,88 @@
+# Sextant: design
+
+Approved as a plan on 2026-12-30, with the name, the limits of the clipboard and snippets confirmed in comments. Points marked **(call)** were decided while writing this down. What is done and what is next is in [PLAN.md](../../../PLAN.md).
+
+## Why
+
+One small program instead of Flow Launcher, AutoHotkey and Ditto: it starts apps, finds files, keeps what was copied and pastes snippets. It does what Tinycast does on a Mac, as far as the analysis of 2026-12-30 lists it, and looks like [AppDesign](../../../../AppDesign/README.md).
+
+**Not wanted:** accounts, telemetry, network access, extensions, Raycast import, quicklinks, hosted builds, other systems than Windows 11.
+
+**It has failed if** it needs more than 50 MB, if it costs anything while nobody uses it, if it keeps a password that its program marked as private, or if typing has to wait for a search.
+
+## What the user sees
+
+```text
+┌ frost ──────────────────────────────┐
+│ [ Search…                         ] │
+├ pastel ─────────────────────────────┤
+│ ▌Zed                  App   Caps+Z  │
+│  zed-notes.md         File          │
+├ frost ──────────────────────────────┤
+│ Enter Open                 Actions  │
+└─────────────────────────────────────┘
+```
+
+| Part | Behaves | Rule |
+| --- | --- | --- |
+| Window | Alt+Space fades it in where it is, and again closes it. So does Esc, or a click elsewhere | V6: a shortcut is no origin |
+| Header, footer | Frost over the acrylic of Windows, 90% opaque | M4 |
+| Search field | A well. It always has the keyboard while the window is open | M3 |
+| Results | Rows of glaze on pastel. The current one is filled with the accent color | M2, M5, M7 |
+| Keyboard, contrast theme, "Animation effects" off | Everything works | W1 to W4 |
+
+**(call)** The current row is moved by the arrow keys while the field keeps the focus, as in every launcher. Screen readers are told about the current row.
+
+## Behavior
+
+- **Apps** come from the Apps folder of Windows, which has both the Start menu and the Store. Fuzzy search; what was picked for the same letters before comes first.
+- **Shortcuts for apps** are recorded in a panel, combinations with CapsLock included. A shortcut focuses the app, or starts it. One that is taken is reported and not stored.
+- **Files** come from the index of Windows Search. `f` and a space searches only files; aliases can be changed. A result can be dragged into another app. The search runs on a thread of its own, behind one interface: `start(text)`, `cancel()`, and results as a message. Everything becomes a second one later.
+- **Clipboard:** text, images and lists of files, on disk in `%LOCALAPPDATA%\Sextant`, for 90 days and up to 1 GB, both adjustable. Never what carries `ExcludeClipboardContentFromMonitorProcessing`, or `CanIncludeInClipboardHistory` with 0. Files are kept as paths, not as copies.
+- **Copied videos** show a still frame. Enter opens the player.
+- **Snippets** are written in the app and found by name or keyword. Enter pastes into the app that was in front. Expanding a keyword while typing anywhere is off at first.
+- **Settings** are in `%APPDATA%\Sextant\settings.json`.
+
+## Measured before the start
+
+On 2026-12-30, in small programs that need 1.7 MB themselves:
+
+| | Memory | Time |
+| --- | --- | --- |
+| Windows Search, called through OLE DB from C3 | 3.2 MB | 19 to 48 ms for a word, 302 ms for one letter |
+| Data for dragging a file | 3.0 MB | |
+| Still frame of a video | 4.2 MB, 10.9 MB for a moment | 0.3 to 0.6 s |
+| Playing 1080p, decoded by the processor | 41 to 43 MB | 5.8 ms a frame |
+| Playing 1440p | 67 to 70 MB | 9.7 ms a frame |
+
+The window of Almanac needs 13 MB. So a video cannot play inside the budget. **(call)** A single letter searches only apps, as Windows Search is too slow for it.
+
+## Approaches
+
+| | For | Against |
+| --- | --- | --- |
+| **Copy what Almanac has and adapt it** | It exists, is tested, and needs 13 MB | Two copies to keep |
+| A library for both | One copy | Its shape is a guess until a third app needs it. AppDesign says the same |
+| An app for Lunette | Least code | No C3, and no global shortcuts, clipboard or drag |
+
+Chosen: the first.
+
+For files: Windows Search, because an index of our own does not fit. Drive C: has over a million files, and Everything needs about 100 MB for a million.
+
+## Build and release
+
+As in Almanac: `project.json` describes the build and has the version, `build.ps1` is the one command, `check` runs tests, AddressSanitizer and budgets. `publish` asks a person to type the version. No GitHub Actions.
+
+## Budgets
+
+| | Limit |
+| --- | --- |
+| Private memory: hidden, with results, and in the clipboard | 50 MB |
+| Idle | 0.2% of a core |
+| From the shortcut to the first frame | 100 ms |
+| A frame | 12 ms |
+| Program | 1.5 MB |
+
+## Left to the builder
+
+The layout in detail, how results of different kinds are ordered, the format of the files, and the icons.

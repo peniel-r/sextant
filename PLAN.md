@@ -1,0 +1,39 @@
+# Plan: a small launcher for Windows 11, in C3
+
+Its name is **Sextant**. Approved and started on 2026-12-30.
+
+**Goal:** one app instead of Flow Launcher, AutoHotkey and Ditto, always under 50 MB of private memory.
+**Left out:** Raycast import and quicklinks. Also extensions, accounts, telemetry, network access and hosted builds.
+**Approach:** copy Almanac's renderer, look, text field, screen reader support and build script, then adapt them. A shared library can wait until a third app needs the same parts.
+
+## Steps, each ending with `./build.ps1 check` passing
+
+1. [x] **Try the risks first, in throwaway code.** Measured on 2026-12-30, each in a small program of its own that needs 1.7 MB:
+   - Windows Search from C3: 3.2 MB, and 19 to 48 ms for a word. A single letter took 302 ms.
+   - The data for dragging a file: 3.0 MB. An actual drag is not tried yet; that comes with step 6.
+   - A still frame of a video: 4.2 MB, 10.9 MB for a moment, 0.3 to 0.6 s.
+   - Playing a video: 42 MB at 1080p and 69 MB at 1440p, without the window's own 13 MB. **So there is no inline playback:** a copied video shows a still frame, and Enter opens your player.
+2. [x] **Start the project.** Design document, `AGENTS.md`, `project.json`, `build.ps1` and `budgets.json`, with the tasks Almanac has. Only a person can run `publish`.
+3. [ ] **Window.** Alt+Space fades it in, Esc closes it. Frost header and footer, pastel list, glaze rows. One instance, a tray icon, and starting with Windows as a setting that is off at first.
+   Built, but not finished until a person has tried it: the real Alt+Space (Flow Launcher has it on this PC), the menu of the tray icon, "Start with Windows", and closing by a click elsewhere.
+4. [x] **Apps.** Start menu and Store apps with icons, fuzzy search, and an order that learns from what you pick.
+5. [ ] **Shortcuts for apps.** Record one in an Applications panel, CapsLock combinations included. It focuses the app, or starts it if it isn't running. Shortcuts already taken are reported.
+6. [ ] **Files.** Results from Windows Search, `f` for files only, aliases you can change, and dragging into other apps. The search sits behind one small interface, so Everything can be added without touching the rest.
+7. [ ] **Clipboard.** Text, images and files, searchable, with previews. Kept on disk for 90 days or up to 1 GB, both adjustable. Skips what password managers mark as private.
+   **Snippets** come with it, since both paste into the app you were in: write them in the app, find them by name or keyword, and Enter pastes. Expanding a keyword as you type it anywhere is a setting, off at first because it has to watch the keyboard.
+8. [ ] **Finish.** Contrast theme, keyboard only, animation off, 100 to 200% scaling, README, and a zip from `release`.
+9. [ ] **Later: Everything.** If it is running, ask it instead of Windows Search. Nothing is bundled or installed.
+
+## Budgets that `check` enforces
+
+- Private memory under 50 MB: idle, with results, and while browsing the clipboard. My target for idle is 20 MB. On 2026-12-30: 6.8 MB hidden, 15.3 MB with results.
+- Idle 0.2% of a core, first frame after the shortcut 100 ms, program 1.5 MB.
+
+## Good to know
+
+- Until step 9, files that Windows doesn't index won't be found. My test found no "render" file in `D:\repo`, though Almanac has one. You can add folders in Windows' search settings.
+- Flow Launcher also uses Alt+Space, so close it or choose another shortcut before step 3.
+
+## Confirmed
+
+- The name Sextant, and the clipboard limits of 90 days and 1 GB.
