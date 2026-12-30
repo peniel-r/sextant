@@ -1,17 +1,18 @@
 // Files among the results. Those opened before are known at once, the others come from the index a moment later. So what
 // arrives later never pushes away what the Enter key would have opened.
 module sextant::app;
-import sextant::files, sextant::index, sextant::match, sextant::picks, sextant::query, sextant::render, sextant::shell;
+import sextant::clips, sextant::files, sextant::index, sextant::match, sextant::picks, sextant::query, sextant::render, sextant::shell;
 import std::collections::list;
 
-const String FILE = "file:";     // Before the path, when it was picked. Apps can have a path as their id, too
-const String FOLDER = "folder:";
+const String FILE_PICK = "file:";     // Before the path, when it was picked. Apps can have a path as their id, too
+const String FOLDER_PICK = "folder:";
 
 struct File
 {
 	String path; // Owned
 	Name key;
 	bool is_folder;
+	bool is_buried;     // In a folder that programs fill
 	bool is_remembered; // It was opened before
 	bool is_hit;        // Of the last answer
 	void* picture;
@@ -19,7 +20,7 @@ struct File
 }
 
 fn String File.name(&self) => query::name_of(self.path);
-fn String File.pick(&self) => string::tformat("%s%s", self.is_folder ? FOLDER : FILE, self.path); // Temporary
+fn String File.pick(&self) => string::tformat("%s%s", self.is_folder ? FOLDER_PICK : FILE_PICK, self.path); // Temporary
 
 fn void add_file(String path, bool is_folder, bool is_remembered, bool is_hit)
 {
@@ -30,7 +31,7 @@ fn void add_file(String path, bool is_folder, bool is_remembered, bool is_hit)
 		one.is_hit |= is_hit;
 		return;
 	}
-	File file = { .key = match::prepare(query::name_of(path)), .is_folder = is_folder, .is_remembered = is_remembered, .is_hit = is_hit };
+	File file = { .key = match::prepare(query::name_of(path)), .is_folder = is_folder, .is_buried = query::is_buried(path), .is_remembered = is_remembered, .is_hit = is_hit };
 	files::set_text(&file.path, path);
 	app.files.push(file);
 }
@@ -54,8 +55,8 @@ fn void remember_files() // When the window opens
 	files::set_text(&app.answered, "");
 	foreach (&pick : app.picks.all)
 	{
-		if (pick.id.starts_with(FILE)) add_file(pick.id[FILE.len..], false, true, false);
-		if (pick.id.starts_with(FOLDER)) add_file(pick.id[FOLDER.len..], true, true, false);
+		if (pick.id.starts_with(FILE_PICK)) add_file(pick.id[FILE_PICK.len..], false, true, false);
+		if (pick.id.starts_with(FOLDER_PICK)) add_file(pick.id[FOLDER_PICK.len..], true, true, false);
 	}
 }
 
@@ -86,7 +87,8 @@ fn void add_found_files(Query* q, String small) // To what was found
 {
 	foreach (i, &one : app.files)
 	{
-		Found found = { .is_file = true, .at = i, .is_later = q.scope == ALL && !one.is_remembered };
+		Found found = { .kind = FILE, .at = i };
+		if (!one.is_remembered) found.group = (q.scope == ALL ? 1 : 0) + (one.is_buried ? 1 : 0);
 		if (q.text.len > 0)
 		{
 			Name typed = match::prepare(q.text);
@@ -107,18 +109,20 @@ fn void add_found_files(Query* q, String small) // To what was found
 
 fn File* file_at(sz row) // null if it is an app, or nothing
 {
-	return row >= 0 && row < app.found.len() && app.found[row].is_file ? app.files.get_ref(app.found[row].at) : null;
+	return row >= 0 && row < app.found.len() && app.found[row].kind == FILE ? app.files.get_ref(app.found[row].at) : null;
 }
 
 fn App* app_at(sz row)
 {
-	return row >= 0 && row < app.found.len() && !app.found[row].is_file ? app.apps.get_ref(app.found[row].at) : null;
+	return row >= 0 && row < app.found.len() && app.found[row].kind == APP ? app.apps.get_ref(app.found[row].at) : null;
 }
 
 fn String place_at(sz row) // Temporary. The same for the same thing, whatever its row
 {
 	if (File* file = file_at(row)) return file.path.tcopy();
 	if (App* one = app_at(row)) return shell::place_of_app(one.id);
+	if (Clip* clip = clip_at(row)) return string::tformat("clip:%d", clip.id);
+	if (snippet_at(row)) return string::tformat("snippet:%d", app.found[row].at);
 	return "";
 }
 

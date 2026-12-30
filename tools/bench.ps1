@@ -26,24 +26,41 @@ if ($process.ExitCode -ne 0) { throw "The program ended with $($process.ExitCode
 $times = Get-Content $out -Raw | ConvertFrom-Json
 if ($times.apps -lt 1) { throw 'No apps were found, so nothing real was measured.' }
 
-# Hidden and with results, after they have settled. At the same time: processor time is counted for each of them alone
+# A long history with a large image as the newest
+$history = "$folder/history"
+New-Item -ItemType Directory -Force "$history/clipboard" | Out-Null
+$now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+$lines = [Text.StringBuilder]::new()
+foreach ($i in 1..3000) { [void]$lines.Append("{""id"":$i,""at"":$($now - 4000 + $i),""kind"":""text"",""bytes"":240,""hash"":""$('{0:x}' -f $i)"",""text"":""$("clip $i ".PadRight(240, 'x'))""}`n") }
+Add-Type -AssemblyName System.Drawing
+$image = [Drawing.Bitmap]::new(3840, 2160)
+$image.Save("$history/clipboard/3001.png", [Drawing.Imaging.ImageFormat]::Png)
+$image.Dispose()
+$bytes = (Get-Item "$history/clipboard/3001.png").Length
+[void]$lines.Append("{""id"":3001,""at"":$now,""kind"":""image"",""bytes"":$bytes,""hash"":""abc"",""width"":3840,""height"":2160}`n")
+[IO.File]::WriteAllText("$history/clipboard/index.jsonl", $lines)
+
+# Hidden, with results, and in the clipboard, after they have settled. At the same time: processor time is counted for each
+# of them alone
 $hidden = Start-Program @()
 $shown = Start-Program @('--show', '--type', 're')
+$clips = Start-Process $Exe '--data', "`"$history`"", '--quiet', '--show', '--view', 'clipboard' -PassThru
 try {
     Start-Sleep 6
-    $before = (Get-Usage $hidden), (Get-Usage $shown)
+    $before = (Get-Usage $hidden), (Get-Usage $shown), (Get-Usage $clips)
     $clock = [Diagnostics.Stopwatch]::StartNew()
     Start-Sleep 20
-    $after = (Get-Usage $hidden), (Get-Usage $shown)
-    $idle = 0..1 | ForEach-Object { ($after[$_].cpu - $before[$_].cpu) / $clock.Elapsed.TotalSeconds * 100 }
+    $after = (Get-Usage $hidden), (Get-Usage $shown), (Get-Usage $clips)
+    $idle = 0..2 | ForEach-Object { ($after[$_].cpu - $before[$_].cpu) / $clock.Elapsed.TotalSeconds * 100 }
 } finally {
-    $hidden, $shown | Where-Object { -not $_.HasExited } | ForEach-Object { $_.Kill() }
+    $hidden, $shown, $clips | Where-Object { -not $_.HasExited } | ForEach-Object { $_.Kill() }
 }
 
 $measured = [ordered]@{
     hidden_mb              = $after[0].memory
     results_mb             = $after[1].memory
-    idle_percent_of_a_core = [Math]::Max($idle[0], $idle[1])
+    clipboard_mb           = $after[2].memory
+    idle_percent_of_a_core = ($idle | Measure-Object -Maximum).Maximum
     open_ms                = $times.open_ms
     frame_ms               = $times.frame_ms
     program_mb             = (Get-Item $Exe).Length / 1MB

@@ -1,6 +1,6 @@
 // The window and its messages. It draws only when something has changed, and otherwise sleeps until Windows wakes it.
 module sextant;
-import sextant::accessible, sextant::app, sextant::files, sextant::index, sextant::keys, sextant::look, sextant::render, sextant::settings, sextant::shell;
+import sextant::accessible, sextant::app, sextant::clipboard, sextant::clips, sextant::files, sextant::index, sextant::keys, sextant::look, sextant::render, sextant::settings, sextant::shell;
 import sextant::win, std::os::win32, std::io, std::math, std::sort;
 
 const int OPEN_SHORTCUT = 1;
@@ -20,6 +20,7 @@ struct Main
 	bool is_quiet;     // --quiet: does not take the focus, and stays when it loses it. For tests
 	bool is_bench;
 	bool takes_keys;   // --keys: with --data, shortcuts work all the same
+	bool takes_clips;  // --clipboard: with --data, what is copied is kept all the same
 }
 
 Main main_window;
@@ -29,6 +30,7 @@ fn int main(String[] arguments) @winmain
 	Main* m = &main_window;
 	bool is_shown = false;
 	String typed;
+	View view = SEARCH;
 	for (sz i = 0; i < arguments.len; i++) // Without the name of the program: @winmain leaves it out
 	{
 		bool has_more = i + 1 < arguments.len;
@@ -40,6 +42,9 @@ fn int main(String[] arguments) @winmain
 			case "--show": is_shown = true;
 			case "--quiet": m.is_quiet = true;
 			case "--keys": m.takes_keys = true;
+			case "--clipboard": m.takes_clips = true;
+			case "--view":
+				if (has_more) view = arguments[++i] == "clipboard" ? View.CLIPBOARD : View.SNIPPETS;
 			case "--bench": m.is_bench = m.is_quiet = true;
 		}
 	}
@@ -56,12 +61,14 @@ fn int main(String[] arguments) @winmain
 	app::app.takes_keys = !m.is_apart || m.takes_keys;
 	if (!m.is_apart) set_up();
 	set_up_shortcuts();
+	set_up_clipboard();
 	app::read_apps();
-	if (is_shown) show();
+	if (is_shown) show(view);
 	if (typed.len > 0) app::on_text(typed);
 	int code = m.is_bench ? bench() : run();
 	if (!m.is_apart) win::hide_tray(m.window);
 	win::stop_watching();
+	app::end_editing();
 	save();
 	app::stop();
 	render::close();
@@ -92,6 +99,21 @@ fn void set_up_shortcuts()
 	win::notify(main_window.window, missing == 1 ? ONE : MANY);
 }
 
+fn void set_up_clipboard() => @pool()
+{
+	Main* m = &main_window;
+	String folder = m.folder;
+	win::make_folder(folder);
+	if (!m.is_apart) // Not in the settings, which may go to other PCs
+	{
+		folder = string::tformat(`%s\Sextant`, win::local_app_data());
+		win::make_folder(folder);
+	}
+	app::load_clips(string::tformat(`%s\clipboard`, folder));
+	if (m.is_apart && !m.takes_clips) return;
+	if (app::keeps_clips() && !clipboard::listen(m.window)) win::notify(m.window, "Windows does not tell Sextant what is copied, so there is no history");
+}
+
 fn void read_settings() => @pool()
 {
 	Main* m = &main_window;
@@ -99,6 +121,7 @@ fn void read_settings() => @pool()
 	app::app.settings.read(files::read(string::tformat(`%s\settings.json`, m.folder)));
 	app::app.picks.read(files::read(string::tformat(`%s\picks.jsonl`, m.folder)));
 	app::app.shortcuts.read(files::read(string::tformat(`%s\shortcuts.jsonl`, m.folder)));
+	app::app.snippets.read(files::read(string::tformat(`%s\snippets.jsonl`, m.folder)));
 }
 
 fn void save() => @pool()
@@ -110,7 +133,8 @@ fn void save() => @pool()
 	if (app::app.must_save)
 	{
 		app::app.must_save = false;
-		if (catch files::replace(string::tformat(`%s\shortcuts.jsonl`, m.folder), app::app.shortcuts.write())) app::report("The shortcut works, but could not be saved");
+		if (catch files::replace(string::tformat(`%s\shortcuts.jsonl`, m.folder), app::app.shortcuts.write())) app::report("The shortcuts could not be saved");
+		if (catch files::replace(string::tformat(`%s\snippets.jsonl`, m.folder), app::app.snippets.write())) app::report("The snippets could not be saved");
 	}
 	if (!app::app.has_picked) return;
 	app::app.has_picked = false;
@@ -159,11 +183,13 @@ fn void reopen() // The device was lost
 	app::app.is_dirty = true;
 }
 
-fn void show()
+fn void show(View view = SEARCH)
 {
 	Main* m = &main_window;
+	win::Window front = win::front();
+	if (front != m.window) app::app.previous = front;
 	put_in_place();
-	app::open();
+	app::open(view);
 	draw(); // Before it is shown, so it never shows what was there the last time
 	m.is_visible = true;
 	win::show(m.window, !m.is_quiet);
@@ -173,6 +199,40 @@ fn void toggle()
 {
 	if (app::app.is_open) { app::close(); } else { show(); }
 }
+
+fn void show_wanted() // A shortcut of our own. The same one closes it again
+{
+	View view = app::app.wanted_view;
+	app::app.is_wanted = false;
+	if (!app::app.is_open)
+	{
+		show(view);
+		return;
+	}
+	if (app::app.view == view && app::app.home == view)
+	{
+		app::close();
+		return;
+	}
+	app::end_editing();
+	app::app.home = view;
+	app::app.query.init("");
+	app::show_view(view);
+}
+
+fn void paste() // The window goes away first, so that the other one has the keyboard
+{
+	Main* m = &main_window;
+	Paste* p = &app::app.paste;
+	p.is_wanted = false;
+	app::close();
+	app::app.shown = 0;
+	hide_if_done();
+	if (app::app.previous) shell::bring_to_front(app::app.previous);
+	if (!clipboard::start_pasting(m.window, app::app.previous, p.kind, p.text, p.path)) tell_not_pasted();
+}
+
+fn void tell_not_pasted() => win::notify(main_window.window, "It could not be put on the clipboard. Another app may be using it");
 
 fn void draw()
 {
@@ -210,6 +270,8 @@ fn int run()
 		{
 			if (!message) return 0;
 		}
+		if (app::app.is_wanted) show_wanted();
+		if (app::app.paste.is_wanted) paste();
 		if (app::app.must_save) save();
 		if (m.is_visible && (app::app.is_dirty || app::app.is_moving))
 		{
@@ -265,6 +327,21 @@ fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM
 			return 0;
 		case win::WM_ICONS:
 			app::on_icons((Icons*)(uptr)l);
+			return 0;
+		case win::WM_CLIPBOARDUPDATE:
+			app::on_copied();
+			return 0;
+		case win::WM_CLIP:
+			app::on_clip((uint)w, (Clip*)(uptr)l);
+			return 0;
+		case win::WM_PREVIEW:
+			app::on_preview((Preview*)(uptr)l);
+			return 0;
+		case win::WM_NOT_PASTED:
+			tell_not_pasted();
+			return 0;
+		case win::WM_EXPAND:
+			app::on_expand((sz)w);
 			return 0;
 		case win::WM_FILES:
 			app::on_files((Answer*)(uptr)l);

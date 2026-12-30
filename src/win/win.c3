@@ -28,6 +28,7 @@ extern fn int set_value(Win32_HKEY key, WString path, WString name, uint type, v
 extern fn int delete_value(Win32_HKEY key, WString path, WString name) @cname("RegDeleteKeyValueW") @private;
 extern fn void* named_mutex(void* security, Win32_BOOL owns, WString name) @cname("CreateMutexW") @private;
 extern fn uint last_error() @cname("GetLastError") @private;
+extern fn Window front_window() @cname("GetForegroundWindow") @private;
 extern fn Window find_window(WString type, WString title) @cname("FindWindowW") @private;
 extern fn Win32_BOOL allow_front(uint process) @cname("AllowSetForegroundWindow") @private;
 
@@ -55,6 +56,46 @@ fn double seconds_since_start() // Of the program
 }
 
 fn void wait_for_screen() => dwm_flush();
+
+const ulong SECOND @private = 10_000_000; // Windows counts in 100 ns, since 1601
+const long UNTIL_1970 @private = 11644473600;
+
+extern fn Win32_BOOL parts_of_time(ulong* time, SystemTime* parts) @cname("FileTimeToSystemTime") @private;
+extern fn Win32_BOOL to_local(void* zone, SystemTime* from, SystemTime* to) @cname("SystemTimeToTzSpecificLocalTime") @private;
+extern fn int date_text(void* locale, uint flags, SystemTime* time, void* format, Char16* out, int size, void* calendar) @cname("GetDateFormatEx") @private;
+extern fn int time_text(void* locale, uint flags, SystemTime* time, void* format, Char16* out, int size) @cname("GetTimeFormatEx") @private;
+struct SystemTime @private { ushort year; ushort month; ushort weekday; ushort day; ushort hour; ushort minute; ushort second; ushort rest; }
+
+fn long now() // Seconds since 1970
+{
+	ulong time;
+	precise_time(&time);
+	return (long)(time / SECOND) - UNTIL_1970;
+}
+
+fn SystemTime local_time(long at) @private
+{
+	ulong time = (ulong)(at + UNTIL_1970) * SECOND;
+	SystemTime parts;
+	SystemTime local;
+	parts_of_time(&time, &parts);
+	to_local(null, &parts, &local);
+	return local;
+}
+
+fn String when(long at) // Temporary. As people here write it
+{
+	SystemTime time = local_time(at);
+	SystemTime today = local_time(now());
+	Char16[64] text;
+	const uint WITHOUT_SECONDS = 2;
+	const uint MONTH_AND_DAY = 0x80;
+	time_text(null, WITHOUT_SECONDS, &time, null, &text, text.len);
+	String clock = string::tfrom_wstring((WString)&text) ?? "";
+	if (time.year == today.year && time.month == today.month && time.day == today.day) return string::tformat("today, %s", clock);
+	date_text(null, MONTH_AND_DAY, &time, null, &text, text.len, null);
+	return string::tformat("%s, %s", string::tfrom_wstring((WString)&text) ?? "", clock);
+}
 
 // ---- How the user has set up Windows
 
@@ -162,9 +203,11 @@ fn void set_backdrop(Window window, Look* look) // Behind the header and the foo
 
 // ---- The program
 
-fn String app_data() // Temporary
+fn String app_data() => known_folder({ 0x3EB685DB, 0x65F9, 0x4CF6, x"A03AE3EF65729F3D" }); // Temporary
+fn String local_app_data() => known_folder({ 0xF1B32785, 0x6FBA, 0x4FCF, x"9D557B8E7F157091" }); // Stays on this PC
+
+fn String known_folder(Win32_KNOWNFOLDERID id) @private
 {
-	Win32_KNOWNFOLDERID id = { 0x3EB685DB, 0x65F9, 0x4CF6, x"A03AE3EF65729F3D" };
 	Win32_PWSTR path;
 	defer co_task_free(path);
 	if (win32::shGetKnownFolderPath(&id, 0, null, &path) != 0) return ".";
@@ -219,6 +262,8 @@ fn bool take_shortcut(Window window, int id, Shortcut shortcut) // False if anot
 	unregister_hotkey(window, id);
 	return register_hotkey(window, id, modifiers | ONCE, shortcut.key) != 0;
 }
+
+fn Window front() => front_window();
 
 fn void leave_shortcut(Window window, int id) => unregister_hotkey(window, id);
 

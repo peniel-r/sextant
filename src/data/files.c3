@@ -20,6 +20,18 @@ fn void set_text(String* field, String text) // Owned by the struct. The new tex
 
 fn String read(String path) => (String)file::load_temp(path) ?? ""; // Temporary
 
+fn void? append(String path, String text) => @pool() // At the end. The file is made if it is not there
+{
+	const uint ONLY_APPEND = 4;
+	const uint OTHERS_READ = 1;
+	const uint OPEN_ALWAYS = 4;
+	Win32_HANDLE file = win32::createFileW(path.to_temp_wstring()!, ONLY_APPEND, OTHERS_READ, null, OPEN_ALWAYS, 0, null);
+	if (file == win32::INVALID_HANDLE_VALUE) return CANNOT_WRITE~;
+	defer win32::closeHandle(file);
+	uint written;
+	if (!write_file(file, text.ptr, (uint)text.len, &written, null) || written != text.len) return CANNOT_WRITE~;
+}
+
 // The new file is complete and on the disk before it takes the place of the old one
 fn void? replace(String path, String text) => @pool()
 {

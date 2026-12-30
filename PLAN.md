@@ -21,14 +21,16 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
    Not tried yet: recording with a real keyboard, and apps of the Store.
 6. [x] **Files.** Results from Windows Search, `f` for files only, aliases you can change, and dragging into other apps. The search sits behind one small interface, so Everything can be added without touching the rest.
    Files opened before are found at once, all others after the apps. An actual drag works. Not tried yet: files on a network drive, and Windows Search turned off.
-7. [ ] **Clipboard.** Text, images and files, searchable, with previews. Kept on disk for 90 days or up to 1 GB, both adjustable. Skips what password managers mark as private.
+7. [x] **Clipboard.** Text, images and files, searchable, with previews. Kept on disk for 90 days or up to 1 GB, both adjustable. Skips what password managers mark as private.
    **Snippets** come with it, since both paste into the app you were in: write them in the app, find them by name or keyword, and Enter pastes. Expanding a keyword as you type it anywhere is a setting, off at first because it has to watch the keyboard.
+   A copied video shows a still frame; Enter opens the player and Ctrl+Enter pastes the file. Folders that programs fill (`build`, `node_modules`) now come last among the files.
+   Not tried yet: a real password manager (only the marks they set), copying from Office or a browser, pasting into a program that runs as administrator, expanding with other keyboard layouts, and a video actually opening in the player.
 8. [ ] **Finish.** Contrast theme, keyboard only, animation off, 100 to 200% scaling, README, and a zip from `release`.
 9. [ ] **Later: Everything.** If it is running, ask it instead of Windows Search. Nothing is bundled or installed.
 
 ## Budgets that `check` enforces
 
-- Private memory under 50 MB: idle, with results, and while browsing the clipboard. My target for idle is 20 MB. On 2026-12-30: 6.8 MB hidden, 15.3 MB with results.
+- Private memory under 50 MB: idle, with results, and while browsing the clipboard. My target for idle is 20 MB. On 2026-12-30: 6 MB hidden, 16 MB with results, 13 MB in a history of 3,000 clips with a 4K image.
 - Idle 0.2% of a core, first frame after the shortcut 100 ms, program 1.5 MB.
 
 ## Good to know

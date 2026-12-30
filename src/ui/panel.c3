@@ -1,9 +1,9 @@
 // The panel with the shortcuts of apps, recording one, and what happens when it is pressed.
 module sextant::app;
 import sextant::files, sextant::keys, sextant::look, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win;
-import std::math;
+import sextant::clipboard, sextant::clips, sextant::snippets, std::collections::list, std::math;
 
-enum View { SEARCH, SHORTCUTS }
+enum View { SEARCH, SHORTCUTS, CLIPBOARD, SNIPPETS, EDIT }
 
 const int FIRST_ID = 100;     // Of the shortcuts that Windows finds
 const int ID_TO_TRY = 99;
@@ -22,9 +22,12 @@ fn void show_view(View view) => @pool() // What was typed and chosen stays
 {
 	if (view == app.view) return;
 	String place = place_at(app.current);
+	bool is_back = view == app.home || app.view == EDIT;
 	app.view = view;
-	app.slide.set(view == SHORTCUTS ? VIEW_WAY : -VIEW_WAY); // Deeper comes from the right
+	app.slide.set(is_back ? -VIEW_WAY : VIEW_WAY); // Deeper comes from the right
 	app.slide.aim(0, look::seconds_for(VIEW_WAY, app.look.is_animated));
+	app.is_dirty = true;
+	if (view == EDIT) return; // The list stays as it is below it
 	search();
 	choose_place(place);
 }
@@ -96,7 +99,27 @@ fn bool listen() // For CapsLock, and for everything while recording
 	sz count;
 	if (app.settings.open.caps) ours[count++] = app.settings.open;
 	foreach (&one : app.shortcuts.all) if (one.keys.caps) ours[count++] = one.keys;
-	return win::watch_keys(app.window, ours[:count], app.recording.is_on);
+	List{String} keywords;
+	keywords.init(mem);
+	defer keywords.free();
+	if (app.settings.expands_snippets) foreach (&one : app.snippets.all) keywords.push(one.keyword);
+	return win::watch_keys(app.window, ours[:count], app.recording.is_on, keywords.array_view());
+}
+
+fn void expand_changed() // Snippets have other keywords now
+{
+	if (app.settings.expands_snippets) listen();
+}
+
+fn void on_expand(sz at) => @pool() // Its last letter did not arrive, the others are there
+{
+	if (at < 0 || at >= app.snippets.all.len()) return;
+	Snippet* one = app.snippets.all.get_ref(at);
+	const ushort BACKSPACE_KEY = 8;
+	sz letters;
+	foreach (c : one.keyword) if ((c & 0xC0) != 0x80) letters++;
+	for (sz i = 1; i < letters; i++) win::tap(BACKSPACE_KEY);
+	clipboard::start_pasting(app.window, win::front(), TEXT, one.text, "");
 }
 
 fn sz bind_shortcuts() // Returns how many could not be had
@@ -118,6 +141,12 @@ fn void on_shortcut(sz i) // Its place in the list
 	const double PATIENCE = 3; // While an app is starting, pressing again does not start a second one
 	if (i < 0 || i >= app.shortcuts.all.len()) return;
 	Binding* one = app.shortcuts.all.get_ref(i);
+	if (one.app.starts_with(OWN))
+	{
+		app.wanted_view = view_of(one.app);
+		app.is_wanted = true;
+		return;
+	}
 	if (app.is_open) close();
 	if (shell::focus_app(one.app)) return;
 	double now = win::seconds();

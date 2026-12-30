@@ -31,6 +31,7 @@ fn void fade(float* value, bool is_on, float seconds) // Linear (V1)
 fn ulong add_part(Part part, String name)
 {
 	part.id = ui::id_of(part.action, part.value);
+	while (app.parts.find(part.id)) part.id++; // Texts have no value. With the same id, a screen reader would go around in circles
 	part.visible = app.clip.width > 0 ? ui::intersect(part.box, app.clip) : part.box;
 	app.parts.add(part, name);
 	return part.id;
@@ -110,7 +111,7 @@ fn void message(Box box, String text, uint color) // Never by color alone: it ha
 
 // ---- Icons, in the middle of a box: 12 px of drawing for 16
 
-enum IconKind { SEARCH, WARNING }
+enum IconKind { SEARCH, WARNING, LINES, IMAGE, FILES, CLIPBOARD }
 
 fn float crisp(float value) => (math::floor(value * render::scale()) + 0.5f) / render::scale(); // The middle of a physical pixel
 
@@ -130,5 +131,23 @@ fn void draw_icon(IconKind icon, Box box, uint color)
 			render::line(x - 6, y + 5, x, y - 6, color, w);
 			render::line(x, y - 2, x, y + 1, color, w);
 			render::line(x, y + 3, x, y + 3.2f, color, w);
+		case LINES:
+			render::line(x - 6, y - 4, x + 6, y - 4, color, w);
+			render::line(x - 6, y, x + 6, y, color, w);
+			render::line(x - 6, y + 4, x + 1, y + 4, color, w);
+		case IMAGE:
+			render::outline({ x - 6.5f, y - 5.5f, 13, 11 }, color, 2, w);
+			render::line(x - 5, y + 4, x - 1, y - 1, color, w);
+			render::line(x - 1, y - 1, x + 2, y + 2, color, w);
+			render::line(x + 2, y + 2, x + 3.5f, y + 0.5f, color, w);
+			render::line(x + 3.5f, y + 0.5f, x + 6, y + 3, color, w);
+		case FILES:
+			render::outline({ x - 4.5f, y - 6.5f, 9, 13 }, color, 1.5f, w);
+			render::line(x - 2, y - 2, x + 2, y - 2, color, w);
+			render::line(x - 2, y + 1, x + 2, y + 1, color, w);
+		case CLIPBOARD:
+			render::outline({ x - 5.5f, y - 5.5f, 11, 12 }, color, 2, w);
+			render::line(x - 2, y - 6, x + 2, y - 6, color, w);
+			render::line(x - 2, y - 3, x + 2, y - 3, color, w);
 	}
 }

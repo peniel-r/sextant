@@ -106,3 +106,28 @@ fn void knows_the_windows_of_an_app()
 	assert(!shortcuts::is_window_of("a", "", "", ""));
 	assert(!shortcuts::is_window_of("a", `C:\a.exe`, "", `C:\b.exe`));
 }
+
+fn void finds_a_keyword_while_typing()
+{
+	Typing typing;
+	foreach (letter : (String[]) { "a", " ", ";", "m", "x" }) typing.add(letter);
+	assert(!typing.ends_with(";m"));
+	typing.remove_last();
+	assert(typing.ends_with(";m") && !typing.ends_with(";mail") && !typing.ends_with(""));
+	typing.clear();
+	foreach (letter : (String[]) { "e", "m", "a", "i", "l" }) typing.add(letter);
+	assert(!typing.ends_with("mail") && typing.ends_with("email"));
+	typing.add(" ");
+	foreach (unit : (Char16[]) { 'x', 0xE9, 0x20AC }) typing.add_unit(unit);
+	assert(typing.ends_with("xé€"));
+	typing.remove_last();
+	typing.remove_last();
+	typing.remove_last();
+	typing.add("é");
+	assert(typing.ends_with("é"));
+	typing.remove_last();
+	test::eq(typing.length, 6);
+	for (int i = 0; i < 100; i++) typing.add("ü");
+	typing.add("!");
+	assert(typing.length <= keys::MOST_TYPED && typing.ends_with("!") && !typing.ends_with("ü!"));
+}

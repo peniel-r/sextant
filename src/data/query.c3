@@ -3,6 +3,7 @@
 module sextant::query;
 
 const int MOST = 40;       // Files from one search
+const int MOST_ASKED = 200; // More, as many of them may lie in folders that nobody looks into
 const int MOST_WORDS @private = 6;
 const sz LONGEST @private = 64; // Bytes of a word. The beginning is enough
 
@@ -30,7 +31,7 @@ fn String sql(String text)
 {
 	DString out;
 	out.tinit();
-	out.appendf("SELECT TOP %d System.ItemUrl, System.ItemType FROM SystemIndex WHERE SCOPE='file:' AND System.ItemType <> '.lnk'", MOST);
+	out.appendf("SELECT TOP %d System.ItemUrl, System.ItemType FROM SystemIndex WHERE SCOPE='file:' AND System.ItemType <> '.lnk'", MOST_ASKED);
 	int words;
 	bool has_long;
 	sz i;
@@ -67,6 +68,15 @@ fn String path_of_url(String url) // Temporary. Windows writes file:C:/a b.txt, 
 	String path = url[5..].tcopy();
 	foreach (&c : path) if (*c == '/') *c = '\\';
 	return path;
+}
+
+const String[*] BURIED @private = { "node_modules", "vendor", "build", "dist", "target", "obj", "cmakefiles", "__pycache__", "site-packages", "venv", ".venv", ".git", ".cache" };
+
+fn bool is_buried(String path) => @pool() // In a folder that programs fill, not people. Such files come last
+{
+	String[] parts = path.to_lower_tcopy().tsplit("\\");
+	foreach (part : parts[:parts.len - 1]) foreach (name : BURIED) if (part == name) return true;
+	return false;
 }
 
 fn String name_of(String path) // A part of the path

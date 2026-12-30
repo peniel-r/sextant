@@ -213,14 +213,40 @@ fn uint[] read_icon(String path, int size) // Owned by the caller. Empty if ther
 	const int ONLY_ICON = 4;
 	if (call(images, 3, GetImage, (Size) { size, size }, ONLY_ICON, &bitmap) < 0) return {};
 	defer win32::deleteObject((Win32_HGDIOBJ)bitmap);
+	int width;
+	int height;
+	uint[] pixels = pixels_of(bitmap, &width, &height);
+	if (width == size && height == size) return pixels;
+	if (pixels.len > 0) mem::free(pixels.ptr);
+	return {};
+}
+
+// What a file looks like: its first page, a frame of a video, or its icon. Owned by the caller
+fn uint[] read_thumbnail(String path, int* width, int* height)
+{
+	void* images;
+	void* bitmap;
+	WString? wide = path.to_temp_wstring();
+	if (catch wide) return {};
+	if (item_from_name(wide, null, &&ID_IMAGES, &images) < 0) return {};
+	defer release(images);
+	if (call(images, 3, GetImage, (Size) { *width, *height }, 0, &bitmap) < 0) return {};
+	defer win32::deleteObject((Win32_HGDIOBJ)bitmap);
+	return pixels_of(bitmap, width, height);
+}
+
+fn uint[] pixels_of(void* bitmap, int* width, int* height) @private
+{
 	Bitmap found;
-	if (get_object(bitmap, Bitmap::size, &found) == 0 || found.width != size || found.height != size) return {};
-	uint[] pixels = mem::new_array(uint, (sz)size * size);
-	BitmapInfo info = { .size = 40, .width = size, .height = -size, .planes = 1, .bits = 32 };
+	if (get_object(bitmap, Bitmap::size, &found) == 0 || found.width <= 0 || found.height <= 0) return {};
+	*width = found.width;
+	*height = found.height;
+	uint[] pixels = mem::new_array(uint, (sz)found.width * found.height);
+	BitmapInfo info = { .size = 40, .width = found.width, .height = -found.height, .planes = 1, .bits = 32 };
 	Win32_HDC dc = win32::getDC(null);
-	int rows = get_pixels(dc, bitmap, 0, (uint)size, pixels.ptr, &info, 0);
+	int rows = get_pixels(dc, bitmap, 0, (uint)found.height, pixels.ptr, &info, 0);
 	win32::releaseDC(null, dc);
-	if (rows == size)
+	if (rows == found.height)
 	{
 		multiply(pixels);
 		return pixels;

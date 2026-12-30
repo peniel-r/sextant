@@ -1,6 +1,6 @@
 // One frame: frost header with the field, a list on pastel, and a frost footer (M1).
 module sextant::app;
-import sextant::edit, sextant::look, sextant::query, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::math;
+import sextant::clips, sextant::snippets, sextant::edit, sextant::look, sextant::query, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::math;
 
 const Style QUERY_STYLE = { .size = 16 };
 
@@ -27,15 +27,20 @@ fn void? frame()
 	render::fill({ 0, HEADER + LIST, WIDTH, FOOTER }, frost());
 	float veil = 1 - 0.6f * app.recording.shown; // What cannot be used now is at 40% (M6)
 	if (veil < 1) render::layer(all, veil);
+	app.caret = {};
 	draw_header({ 0, 0, WIDTH, HEADER });
-	draw_list({ 0, HEADER, WIDTH, LIST });
+	draw_middle({ 0, HEADER, WIDTH, LIST });
 	draw_footer({ 0, HEADER + LIST, WIDTH, FOOTER });
 	if (veil < 1) render::unlayer();
 	draw_recording(all);
 	render::outline(all, app.look.palette.hairline, 8, hair());
 	if (is_fading) render::unlayer();
 	render::end()!;
-	if (app.is_open) ask_for_icons();
+	if (app.is_open)
+	{
+		ask_for_icons();
+		ask_for_preview();
+	}
 	if (!app.is_moving) app.time = 0; // The next movement begins with a frame of its own
 }
 
@@ -46,7 +51,8 @@ fn uint frost() // Over the acrylic of Windows, or alone
 
 fn void draw_header(Box box)
 {
-	draw_query({ box.x + 10, box.y + 10, box.width - 20, 36 });
+	Box well = { box.x + 10, box.y + 10, box.width - 20, 36 };
+	if (app.view == EDIT) { draw_line_field(NAME, well, "Name", "Name of the snippet"); } else { draw_query(well); }
 	render::fill({ box.x, box.bottom() - hair(), box.width, hair() }, app.look.palette.hairline);
 }
 
@@ -58,23 +64,61 @@ fn void draw_query(Box box) // A well (M3)
 	render::outline(box, p.is_contrast ? p.text : p.muted, 6, hair()); // Its edge has 3:1 (W4)
 	draw_icon(SEARCH, { box.x + 6, box.y, 24, box.height }, p.muted);
 
-	Box inner = { box.x + 36, box.y + 2, box.width - 46, box.height - 4 };
+	draw_line(&app.query, { box.x + 36, box.y + 2, box.width - 46, box.height - 4 }, hint_of(app.view), true);
+}
+
+fn String hint_of(View view)
+{
+	switch (view)
+	{
+		case SHORTCUTS: return "Which app should get a shortcut?";
+		case CLIPBOARD: return "Search what you have copied";
+		case SNIPPETS: return "Search snippets";
+		default: return "Search apps and files";
+	}
+}
+
+fn void draw_line(Edit* edit, Box inner, String hint, bool has_focus) // The text of a field with one line
+{
+	Palette* p = &app.look.palette;
+	String text = edit.str();
+	if (text.len == 0) render::text(hint, inner, p.muted, QUERY_STYLE);
+	if (!has_focus)
+	{
+		render::text(text, inner, p.text, QUERY_STYLE);
+		return;
+	}
 	app.query_box = inner;
-	String text = app.query.str();
-	if (text.len == 0) render::text(app.view == SHORTCUTS ? "Which app should get a shortcut?" : "Search apps and files", inner, p.muted, QUERY_STYLE);
 	const float ANY = 100000;
-	Caret caret = render::caret_at(text, QUERY_STYLE, ANY, edit::units_before(text, app.query.caret));
+	Caret caret = render::caret_at(text, QUERY_STYLE, ANY, edit::units_before(text, edit.caret));
 	float* scroll = &app.query_scroll;
 	*scroll = math::min(*scroll, caret.x);
 	if (caret.x + 3 - *scroll > inner.width) *scroll = caret.x + 3 - inner.width;
 	render::clip(inner);
 	Box place = { inner.x - *scroll, inner.y + math::round((inner.height - caret.height) / 2), ANY, caret.height };
-	render::selection(text, QUERY_STYLE, place, edit::units_before(text, app.query.from()), edit::units_before(text, app.query.to()),
+	render::selection(text, QUERY_STYLE, place, edit::units_before(text, edit.from()), edit::units_before(text, edit.to()),
 		p.is_contrast ? p.accent : look::with_opacity(p.accent, 0.35f));
 	render::text(text, place, p.text, QUERY_STYLE);
 	app.caret = { render::snap(place.x + caret.x), place.y, math::max(1.0f, hair()), caret.height };
 	render::fill(app.caret, p.text); // It does not blink: that would need a timer (W5)
 	render::unclip();
+}
+
+fn void draw_middle(Box box)
+{
+	bool is_split = app.view == CLIPBOARD || app.view == SNIPPETS;
+	if (app.view == EDIT)
+	{
+		draw_editor(box);
+		return;
+	}
+	if (!is_split || app.found.len() == 0)
+	{
+		draw_list(box);
+		return;
+	}
+	draw_list({ box.x, box.y, SPLIT, box.height });
+	draw_preview({ box.x + SPLIT, box.y, box.width - SPLIT, box.height });
 }
 
 fn void draw_list(Box box)
@@ -106,6 +150,9 @@ fn void draw_list(Box box)
 
 fn String nothing_text() // Why there is no result
 {
+	bool is_typed = app.query.str().trim().len > 0;
+	if (app.view == CLIPBOARD) return is_typed ? "Nothing found" : keeps_clips() ? "What you copy from now on appears here" : "The clipboard history is turned off in settings.json";
+	if (app.view == SNIPPETS) return is_typed ? "Nothing found" : "No snippets yet. Ctrl+N writes one";
 	Query q = query::read(app.query.str(), app.view == SEARCH ? app.settings.files_alias() : "");
 	if (q.scope == ALL && !app.has_apps) return "Reading the apps…";
 	if (app.wanted.len > 0 && app.is_finding) return "Searching…";
@@ -114,8 +161,31 @@ fn String nothing_text() // Why there is no result
 	return q.text.len > 0 ? "Nothing found" : "No apps found";
 }
 
+fn void draw_our_row(Box box, sz i) => @pool() // A clip or a snippet
+{
+	Palette* p = &app.look.palette;
+	Clip* clip = clip_at(i);
+	Snippet* snippet = snippet_at(i);
+	bool is_current = i == app.current;
+	String name = clip ? clip.title() : snippet.name;
+	ulong id = add_part({ .action = RESULT, .value = i, .role = ITEM, .box = box, .is_on = is_current, .takes_focus = true }, name);
+	plate(id, box, 6, ROW, is_current);
+	uint muted = is_current ? p.on_accent : p.muted;
+	draw_icon(clip ? (clip.kind == IMAGE ? IconKind.IMAGE : clip.kind == FILES ? IconKind.FILES : IconKind.LINES) : IconKind.LINES, { box.x + 8, box.y + 8, ICON, ICON }, muted);
+	float right = box.right() - 12;
+	if (app.view == SEARCH) right = detail("Snippet", right, box, muted) - 16;
+	if (snippet && snippet.keyword.len > 0) right = detail(snippet.keyword, right, box, muted) - 16;
+	float x = box.x + 52;
+	render::text(name, { x, box.y, right - x, box.height }, is_current ? p.on_accent : p.text, { .size = 14 });
+}
+
 fn void draw_row(Box box, sz i) => @pool()
 {
+	if (clip_at(i) || snippet_at(i))
+	{
+		draw_our_row(box, i);
+		return;
+	}
 	Palette* p = &app.look.palette;
 	App* one = app_at(i);
 	File* file = file_at(i);
@@ -127,8 +197,10 @@ fn void draw_row(Box box, sz i) => @pool()
 	void* picture = one ? one.picture : file.picture;
 	if (picture) render::draw_picture(picture, { box.x + 8, box.y + 8, ICON, ICON });
 	uint muted = is_current ? p.on_accent : p.muted;
+	bool is_own = one && one.id.starts_with(OWN);
+	if (is_own) draw_icon(view_of(one.id) == CLIPBOARD ? IconKind.CLIPBOARD : IconKind.LINES, { box.x + 8, box.y + 8, ICON, ICON }, muted);
 	float right = box.right() - 12;
-	if (app.view == SEARCH) right = detail(one ? "App" : file.is_folder ? "Folder" : "File", right, box, muted) - 16;
+	if (app.view == SEARCH) right = detail(is_own ? "Sextant" : one ? "App" : file.is_folder ? "Folder" : "File", right, box, muted) - 16;
 	Binding* binding = one ? app.shortcuts.of_app(one.id) : null;
 	if (binding) right = detail(binding.keys.text(), right, box, is_current ? p.on_accent : p.text) - 16;
 	float x = box.x + 52;
@@ -154,10 +226,28 @@ fn void draw_footer(Box box)
 {
 	Palette* p = &app.look.palette;
 	render::fill({ box.x, box.y, box.width, hair() }, p.hairline);
-	bool is_search = app.view == SEARCH;
-	float x = footer_button(is_search ? Action.SHORTCUTS : Action.BACK, box.x + 6, false, box, is_search ? "Shortcuts" : "Back", is_search ? "Ctrl+K" : "Esc");
+	float x = box.x + 6;
 	float right = box.right() - 6;
-	if (app.found.len() > 0) right = footer_button(OPEN, right, true, box, is_search ? "Open" : "Record", "Enter");
+	bool has_one = app.found.len() > 0;
+	if (app.view == SEARCH)
+	{
+		x = footer_button(SHORTCUTS, x, false, box, "Shortcuts", "Ctrl+K");
+	}
+	else
+	{
+		x = footer_button(BACK, x, false, box, app.view == EDIT ? "Save" : app.view == app.home ? "Close" : "Back", "Esc");
+	}
+	if (app.view == SNIPPETS) x = footer_button(NEW, x, false, box, "New", "Ctrl+N");
+	if (app.view == SNIPPETS && has_one) x = footer_button(EDIT, x, false, box, "Edit", "Ctrl+E");
+	if ((app.view == SNIPPETS || app.view == CLIPBOARD) && has_one) x = footer_button(DELETE_ONE, x, false, box, "Delete", "Shift+Del");
+	if (app.view != EDIT && has_one)
+	{
+		Clip* clip = clip_at(app.current);
+		bool is_video = clip && clip.is_video();
+		bool pastes = (clip && !is_video) || snippet_at(app.current);
+		right = footer_button(OPEN, right, true, box, pastes ? "Paste" : app.view == SHORTCUTS ? "Record" : "Open", "Enter");
+		if (is_video) right = footer_button(PASTE, right, true, box, "Paste", "Ctrl+Enter");
+	}
 	if (app.trouble.len > 0) message({ x + 8, box.y + 6, right - x - 16, box.height - 12 }, app.trouble, p.negative);
 }
 

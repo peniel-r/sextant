@@ -61,6 +61,21 @@ fn void files_can_be_forgotten()
 	test::eq(picks.last_of("notepad"), 3L);
 }
 
+fn void limits_of_the_clipboard_can_be_changed() => @pool()
+{
+	Settings s;
+	s.read(`{"clipboard_days": -1, "clipboard_mb": "5", "expand_snippets": 1}`);
+	test::eq(s.clipboard_days, 90L);
+	test::eq(s.clipboard_mb, 1024L);
+	assert(!s.expands_snippets);
+	s.read(`{"clipboard_days": 0, "clipboard_mb": 5, "expand_snippets": true}`);
+	Settings again;
+	again.read(s.write());
+	test::eq(again.clipboard_days, 0L);
+	test::eq(again.clipboard_mb, 5L);
+	assert(again.expands_snippets);
+}
+
 fn void the_alias_can_be_changed() => @pool()
 {
 	Settings s;

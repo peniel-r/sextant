@@ -1,6 +1,7 @@
 {
   "hidden_mb": 50,
   "results_mb": 50,
+  "clipboard_mb": 50,
   "idle_percent_of_a_core": 0.2,
   "open_ms": 100,
   "frame_ms": 12,

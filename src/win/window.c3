@@ -19,6 +19,11 @@ const uint WM_SHORTCUT = 0x8005; // One with CapsLock was pressed. w: Shortcut.p
 const uint WM_RECORDED = 0x8006; // The same, while recording
 const uint WM_LOCK = 0x8007;     // CapsLock was pressed alone
 const uint WM_FILES = 0x8008;    // Files were found. l: index::Answer*
+const uint WM_CLIP = 0x8009;     // The clipboard was read. w: its number, l: Clip* that was saved, or null
+const uint WM_PREVIEW = 0x800A;  // l: clipboard::Preview*
+const uint WM_NOT_PASTED = 0x800B; // The clipboard could not be had
+const uint WM_EXPAND = 0x800C;     // The keyword of a snippet was typed. w: its place in the list
+const uint WM_CLIPBOARDUPDATE = 0x31D;
 
 constset Key : int
 {
@@ -40,7 +45,9 @@ constset Key : int
 	DELETE = 0x2E,
 	LETTER_A = 'A',
 	LETTER_C = 'C',
+	LETTER_E = 'E',
 	LETTER_K = 'K',
+	LETTER_N = 'N',
 	LETTER_V = 'V',
 	LETTER_X = 'X',
 	LETTER_Z = 'Z',

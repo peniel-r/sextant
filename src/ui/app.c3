@@ -2,7 +2,7 @@
 // on_... get what the user does. Nothing here waits.
 module sextant::app;
 import sextant::edit, sextant::files, sextant::look, sextant::match, sextant::picks, sextant::render, sextant::settings;
-import sextant::index, sextant::keys, sextant::query, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::collections::list, std::math, std::sort;
+import sextant::clips, sextant::index, sextant::keys, sextant::query, sextant::snippets, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::collections::list, std::math, std::sort;
 
 const float WIDTH = 680;
 const float HEADER = 56;
@@ -15,11 +15,13 @@ const float HEIGHT = HEADER + LIST + FOOTER;
 const int ICON = 32;
 const sz MOST = 60; // Results
 
+enum FoundKind { APP, FILE, CLIP, SNIPPET }
+
 struct Found
 {
-	bool is_file; // Or an app
-	sz at;        // Its place in the list of files or of apps
-	bool is_later; // It comes after everything that is not: it arrived later
+	FoundKind kind;
+	sz at;     // Its place in the list of its kind
+	int group; // Everything of a lower one comes first. Files arrive later, so they are not in the first
 	int score;
 	long picked;
 }
@@ -27,11 +29,27 @@ struct Found
 struct State
 {
 	win::Window window;
+	win::Window previous; // Was in front before. Gets what is pasted
 	Settings settings;
 	Picks picks;
 	bool has_picked; // Something has to be saved when the window closes
 	Shortcuts shortcuts;
-	bool must_save;  // The shortcuts, at once
+	bool must_save;  // The shortcuts and the snippets, at once
+	Clips clips;
+	bool is_reading_clip;
+	String clip_folder; // Where their files are. Owned
+	Paste paste;
+	long preview_id;    // The clip that the picture is of, or will be of
+	void* preview;
+	Point preview_size;
+	bool waits_for_preview;
+	Snippets snippets;
+	Edit[3] fields;     // Of the snippet that is written
+	Field field;        // The one that has the keyboard
+	sz editing;         // Its place in the list. -1: a new one
+	Box content_box;
+	float content_scroll;
+	sz shown_caret;
 	bool takes_keys; // Tests leave the keyboard alone
 	int bound;       // Shortcuts that Windows was told about
 	sz started;      // The last one that started an app
@@ -63,6 +81,9 @@ struct State
 	String dragged;  // The path of a file that has to follow the mouse from now on. Owned
 	String trouble;  // Shown in the footer. Owned
 	View view;
+	View home;       // The window was opened with it, so Esc closes it there
+	View wanted_view; // A shortcut wants it
+	bool is_wanted;
 	Spring slide;    // How far the list is from its place, after the view has changed
 	Recording recording;
 
@@ -112,7 +133,10 @@ fn void stop()
 	app.picks.free();
 	app.query.free();
 	app.shortcuts.free();
-	foreach (text : (String*[]) { &app.trouble, &app.wanted, &app.answered, &app.dragged, &app.recording.app, &app.recording.name, &app.recording.problem }) files::set_text(text, "");
+	app.clips.free();
+	app.snippets.free();
+	foreach (&edit : app.fields) edit.free();
+	foreach (text : (String*[]) { &app.trouble, &app.wanted, &app.answered, &app.dragged, &app.clip_folder, &app.paste.text, &app.paste.path, &app.recording.app, &app.recording.name, &app.recording.problem }) files::set_text(text, "");
 	app = {};
 }
 
@@ -133,7 +157,7 @@ fn bool on_look_changed() // Whether it has really changed. Some programs announ
 
 // ---- Opening and closing. The window fades where it is: a shortcut is no origin (V6)
 
-fn void open()
+fn void open(View view = SEARCH)
 {
 	app.is_open = true;
 	app.is_dirty = true;
@@ -141,7 +165,7 @@ fn void open()
 	app.time = 0;
 	app.query.init("");
 	app.is_moved = false;
-	app.view = SEARCH;
+	app.view = app.home = view;
 	app.slide.set(0);
 	app.recording.shown = 0;
 	app.pressed = app.hovered = 0;
@@ -155,6 +179,7 @@ fn void open()
 fn void close()
 {
 	end_recording();
+	end_editing();
 	app.is_open = false;
 	app.is_dirty = true;
 	if (!app.look.is_animated) app.shown = 0;
@@ -180,6 +205,7 @@ fn void on_apps(Apps* fresh) // Takes them over
 		return;
 	}
 	app.has_apps = true;
+	add_own(fresh);
 	foreach (&one : *fresh)
 	{
 		App* old = find_app(one.id);
@@ -194,6 +220,23 @@ fn void on_apps(Apps* fresh) // Takes them over
 	sort::quicksort(app.apps.array_view(), fn int(App a, App b) => compare_names(&a.key, &b.key));
 	search_again();
 }
+
+const String OWN = "sextant:"; // Ids of what is no app, but found like one and can have a shortcut
+const String OWN_CLIPBOARD = "sextant:clipboard";
+const String OWN_SNIPPETS = "sextant:snippets";
+
+fn void add_own(Apps* apps)
+{
+	foreach (pair : (String[2][]) { { "Clipboard history", OWN_CLIPBOARD }, { "Snippets", OWN_SNIPPETS } })
+	{
+		App one = { .key = match::prepare(pair[0]) };
+		files::set_text(&one.name, pair[0]);
+		files::set_text(&one.id, pair[1]);
+		apps.push(one);
+	}
+}
+
+fn View view_of(String id) => id == OWN_CLIPBOARD ? View.CLIPBOARD : View.SNIPPETS;
 
 fn int compare_names(Name* a, Name* b)
 {
@@ -234,6 +277,7 @@ fn void** picture_of(String place)
 
 fn void drop_pictures() // Before the device goes, or when the scale changes
 {
+	drop_preview();
 	foreach (&one : app.apps)
 	{
 		if (one.picture) render::free_picture(&one.picture);
@@ -256,7 +300,8 @@ fn void ask_for_icons() => @pool() // Of the rows that can be seen
 	{
 		App* one = app_at(i);
 		File* file = file_at(i);
-		if (one ? one.picture || one.is_asked : file.picture || file.is_asked) continue;
+		if (!one && !file) continue;
+		if (one ? one.picture || one.is_asked || one.id.starts_with(OWN) : file.picture || file.is_asked) continue;
 		if (one) one.is_asked = true;
 		if (file) file.is_asked = true;
 		places[count++] = place_at(i);
@@ -281,9 +326,12 @@ fn void search()
 	{
 		String small = typed.to_lower_tcopy();
 		if (is_search) add_found_files(&q, small);
+		if (app.view == CLIPBOARD) add_found_clips(&wanted);
+		if (app.view == SNIPPETS || (is_search && q.scope == ALL && typed.len > 0)) add_found_snippets(&wanted);
+		bool has_apps = app.view == SHORTCUTS || (is_search && q.scope == ALL);
 		foreach (i, &one : app.apps)
 		{
-			if (q.scope == FILES) break;
+			if (!has_apps) break;
 			Found found = { .at = i };
 			if (typed.len > 0)
 			{
@@ -308,10 +356,10 @@ fn void search()
 
 fn int compare_found(Found a, Found b) // The lists are in a good order already, so the place in them decides at last
 {
-	if (a.is_later != b.is_later) return a.is_later ? 1 : -1;
+	if (a.group != b.group) return a.group < b.group ? -1 : 1;
 	if (a.score != b.score) return a.score > b.score ? -1 : 1;
 	if (a.picked != b.picked) return a.picked > b.picked ? -1 : 1;
-	if (a.is_file != b.is_file) return a.is_file ? 1 : -1;
+	if (a.kind != b.kind) return a.kind.ordinal < b.kind.ordinal ? -1 : 1;
 	return a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
 }
 
@@ -358,6 +406,16 @@ fn void scroll_to(float target)
 
 fn void run(sz row)
 {
+	if (Clip* clip = clip_at(row))
+	{
+		if (clip.is_video()) { open_clip(clip); } else { paste(row); }
+		return;
+	}
+	if (snippet_at(row))
+	{
+		paste(row);
+		return;
+	}
 	if (app.view == SHORTCUTS)
 	{
 		record(row);
@@ -372,6 +430,13 @@ fn void run(sz row)
 	if (!one) return;
 	app.picks.add(app.query.str(), one.id);
 	app.has_picked = true;
+	if (one.id.starts_with(OWN))
+	{
+		View view = view_of(one.id);
+		app.query.init("");
+		show_view(view);
+		return;
+	}
 	if (!shell::start_app(one.id))
 	{
 		@pool() { report(string::tformat("%s could not be started", one.name)); };
@@ -388,16 +453,44 @@ fn void act(Part* part, bool by_mouse) // For the mouse and for screen readers
 		case RESULT: run((sz)part.value);
 		case OPEN: run(app.current);
 		case SHORTCUTS: show_view(SHORTCUTS);
-		case BACK: show_view(SEARCH);
+		case BACK: go_back();
+		case DELETE_ONE: delete_one(app.current);
+		case NEW: begin_editing(-1);
+		case EDIT: edit_current();
+		case PASTE: paste(app.current);
+		case FIELD: if (app.view == EDIT) app.field = (Field)(int)part.value;
 		case REMOVE: remove_shortcut();
 		case CANCEL: end_recording();
 		default: break;
 	}
 }
 
+fn void edit_current()
+{
+	if (snippet_at(app.current)) begin_editing(app.found[app.current].at);
+}
+
+fn void go_back() // Closes the window where it began
+{
+	if (app.view == EDIT)
+	{
+		leave_editor();
+	}
+	else if (app.view == app.home)
+	{
+		close();
+	}
+	else
+	{
+		if (app.view != SHORTCUTS) app.query.init("");
+		show_view(app.home);
+	}
+}
+
 fn ulong focus() // What the keyboard is at. The field keeps the keys, but the chosen row is what matters
 {
 	if (app.recording.is_on) return ui::id_of(RECORDING);
+	if (app.view == EDIT) return ui::id_of(FIELD, app.field.ordinal);
 	if (app.is_moved && app.found.len() > 0) return ui::id_of(RESULT, app.current);
 	return ui::id_of(FIELD);
 }
@@ -410,6 +503,11 @@ fn bool on_mouse_move(float x, float y) // Whether something has to be drawn
 	app.mouse_y = y;
 	if (app.is_selecting)
 	{
+		if (app.view == EDIT)
+		{
+			app.fields[app.field.ordinal].place(field_position(x, y), true);
+			return true;
+		}
 		app.query.place(query_position(x), true);
 		return true;
 	}
@@ -451,6 +549,19 @@ fn void on_mouse_down(float x, float y, bool is_double)
 		app.pressed_at = { x, y };
 	}
 	if (!part || part.action != FIELD) return;
+	if (app.view == EDIT)
+	{
+		if (app.field != (Field)(int)part.value) // Its text is only in place after the next frame
+		{
+			app.field = (Field)(int)part.value;
+			return;
+		}
+		Edit* edit = &app.fields[app.field.ordinal];
+		if (is_double) { edit.select_word(field_position(x, y)); return; }
+		edit.place(field_position(x, y), win::is_down(SHIFT));
+		app.is_selecting = true;
+		return;
+	}
 	if (is_double)
 	{
 		app.query.select_word(query_position(x));
@@ -480,14 +591,31 @@ fn void on_mouse_leave()
 
 fn void on_wheel(float lines)
 {
+	if (app.view == EDIT)
+	{
+		app.content_scroll -= lines * 60;
+		app.is_dirty = true;
+		return;
+	}
 	if (!app.recording.is_on) scroll_to(app.scroll.target - lines * 3 * (ROW + GAP));
 }
 
 fn void on_text(String text)
 {
 	if (app.recording.is_on) return;
+	if (app.view == EDIT)
+	{
+		app.fields[app.field.ordinal].insert(text, true);
+		app.is_dirty = true;
+		return;
+	}
 	app.query.insert(text, true);
 	on_typed();
+}
+
+fn void on_edited(Edit* edit)
+{
+	if (edit == &app.query) on_typed();
 }
 
 fn void on_typed()
@@ -505,34 +633,47 @@ fn bool on_key(win::Key key, bool control, bool shift)
 		if ((key == DELETE || key == BACKSPACE) && app.shortcuts.of_app(app.recording.app)) remove_shortcut();
 		return true;
 	}
+	if (app.view == EDIT) return on_editor_key(key, control, shift);
+	bool is_list_of_ours = app.view == CLIPBOARD || app.view == SNIPPETS;
 	sz row = app.current;
 	switch (key)
 	{
 		case ESCAPE:
-			if (app.view == SHORTCUTS) { show_view(SEARCH); } else { close(); }
+			go_back();
 			return true;
 		case LETTER_K:
 			if (!control) return false;
-			show_view(app.view == SEARCH ? View.SHORTCUTS : View.SEARCH);
+			if (app.view == SHORTCUTS) { go_back(); } else { show_view(SHORTCUTS); }
+			return true;
+		case LETTER_N:
+			if (!control || app.view != SNIPPETS) return false;
+			begin_editing(-1);
+			return true;
+		case LETTER_E:
+			if (!control || app.view != SNIPPETS) return false;
+			edit_current();
+			return true;
+		case DELETE:
+			if (!shift || !is_list_of_ours) return edit_key(&app.query, key, control, shift);
+			delete_one(row);
 			return true;
 		case ENTER:
-			run(row);
+			if (control && clip_at(row)) { paste(row); } else { run(row); }
 			return true;
 		case UP: row = row > 0 ? row - 1 : app.found.len() - 1; // Around at both ends
 		case DOWN: row = row + 1 < app.found.len() ? row + 1 : 0;
 		case TAB: row = shift ? (row > 0 ? row - 1 : app.found.len() - 1) : (row + 1 < app.found.len() ? row + 1 : 0);
 		case PAGE_UP: row -= ROWS;
 		case PAGE_DOWN: row += ROWS;
-		default: return edit_key(key, control, shift);
+		default: return edit_key(&app.query, key, control, shift);
 	}
 	app.is_moved = true;
 	choose(row);
 	return true;
 }
 
-fn bool edit_key(win::Key key, bool control, bool shift)
+fn bool edit_key(Edit* edit, win::Key key, bool control, bool shift)
 {
-	Edit* edit = &app.query;
 	Unit unit = control ? Unit.WORD : Unit.CHARACTER;
 	switch (key)
 	{
@@ -542,10 +683,10 @@ fn bool edit_key(win::Key key, bool control, bool shift)
 		case END: edit.move(LINE, true, shift);
 		case BACKSPACE:
 			edit.delete(unit, false);
-			on_typed();
+			on_edited(edit);
 		case DELETE:
 			edit.delete(unit, true);
-			on_typed();
+			on_edited(edit);
 		case LETTER_A:
 			if (!control) return false;
 			edit.select_all();
@@ -556,15 +697,15 @@ fn bool edit_key(win::Key key, bool control, bool shift)
 			if (!control) return false;
 			win::copy(app.window, edit.selected());
 			if (edit.selected().len > 0) edit.insert("");
-			on_typed();
+			on_edited(edit);
 		case LETTER_V:
 			if (!control) return false;
 			@pool() { edit.insert(win::paste(app.window)); };
-			on_typed();
+			on_edited(edit);
 		case LETTER_Z:
 			if (!control) return false;
 			edit.undo();
-			on_typed();
+			on_edited(edit);
 		default: return false;
 	}
 	return true;

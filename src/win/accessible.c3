@@ -3,7 +3,7 @@
 //
 // C3 has no COM, so an object is a struct that begins with one pointer to a table of functions for each of its interfaces.
 module sextant::accessible;
-import sextant::app, sextant::look, sextant::ui, sextant::render, sextant::win, std::os::win32;
+import sextant::edit, sextant::app, sextant::look, sextant::ui, sextant::render, sextant::win, std::os::win32;
 
 const int OK @private = 0;
 const int NO_INTERFACE @private = (int)0x80004002;
@@ -372,9 +372,10 @@ fn int set_text(void* self, WString text) @private => @pool()
 	ui::Part* part = part_of(owner(self, 48));
 	String? new_text = string::tfrom_wstring(text);
 	if (!part || !@ok(new_text)) return NOT_THERE;
-	app::app.query.select_all();
-	app::app.query.insert(new_text!!);
-	app::on_typed();
+	Edit* edit = app::edit_of(part.value);
+	edit.select_all();
+	edit.insert(new_text!!);
+	app::on_edited(edit);
 	wake();
 	return OK;
 }
@@ -384,7 +385,7 @@ fn int get_text(void* self, void** out) @private
 	ui::Part* part = part_of(owner(self, 48));
 	*out = null;
 	if (!part) return NOT_THERE;
-	*out = string_of(app::app.query.str());
+	*out = string_of(app::edit_of(part.value).str());
 	return OK;
 }
 

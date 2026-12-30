@@ -54,9 +54,28 @@ fn int ask_on_thread(void* data) @private
 	{
 		String sql = query::sql(job.answer.text);
 		job.answer.has_failed = sql.len == 0 || !ask(sql, job.answer);
+		keep_best(job.answer);
 	};
 	if (!win32::postMessageW(job.window, win::WM_FILES, 0, (Win32_LPARAM)(uptr)job.answer)) free_answer(job.answer);
 	return 0;
+}
+
+fn void keep_best(Answer* answer) @private // The newest, but first those that are not buried
+{
+	List{Hit} best;
+	best.init(mem);
+	foreach (is_buried : (bool[]) { false, true })
+	{
+		foreach (&hit : answer.hits)
+		{
+			if (hit.path.len == 0 || best.len() >= query::MOST || query::is_buried(hit.path) != is_buried) continue;
+			best.push(*hit);
+			hit.path = ""; // It has moved
+		}
+	}
+	foreach (&hit : answer.hits) files::set_text(&hit.path, "");
+	answer.hits.free();
+	answer.hits = best;
 }
 
 // ---- OLE DB. Its interfaces are called by their slots, as everywhere
@@ -127,7 +146,7 @@ fn bool ask(String sql, Answer* answer) @private // False if Windows Search does
 	{
 		usz count;
 		usz* handles;
-		if (shell::call(rows, 5, NextRows, 0, 0, query::MOST, &count, &handles) < 0 || count == 0) break;
+		if (shell::call(rows, 5, NextRows, 0, 0, query::MOST_ASKED, &count, &handles) < 0 || count == 0) break;
 		for (usz i = 0; i < count; i++)
 		{
 			Row row;
