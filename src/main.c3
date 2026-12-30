@@ -1,6 +1,6 @@
 // The window and its messages. It draws only when something has changed, and otherwise sleeps until Windows wakes it.
 module sextant;
-import sextant::accessible, sextant::app, sextant::files, sextant::keys, sextant::look, sextant::render, sextant::settings, sextant::shell;
+import sextant::accessible, sextant::app, sextant::files, sextant::index, sextant::keys, sextant::look, sextant::render, sextant::settings, sextant::shell;
 import sextant::win, std::os::win32, std::io, std::math, std::sort;
 
 const int OPEN_SHORTCUT = 1;
@@ -191,6 +191,16 @@ fn void hide_if_done()
 	save();
 }
 
+fn void drag() // The window goes away at once, or it would be over the place where the file should go
+{
+	win::release_capture();
+	app::close();
+	app::app.shown = 0;
+	hide_if_done();
+	app::on_dragged(shell::drag(main_window.window, app::app.dragged));
+	save();
+}
+
 fn int run()
 {
 	Main* m = &main_window;
@@ -256,6 +266,9 @@ fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM
 		case win::WM_ICONS:
 			app::on_icons((Icons*)(uptr)l);
 			return 0;
+		case win::WM_FILES:
+			app::on_files((Answer*)(uptr)l);
+			return 0;
 		case win::WM_ACTIVATE:
 			if ((w & 0xFFFF) == 0 && !m.is_quiet && app::app.is_open) app::close();
 			return 0;
@@ -268,6 +281,7 @@ fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM
 				m.is_tracking = true;
 			}
 			if (app::on_mouse_move(x, y)) app::app.is_dirty = true;
+			if (app::app.dragged.len > 0) drag();
 			return 0;
 		case win32::WM_MOUSELEAVE:
 			m.is_tracking = false;

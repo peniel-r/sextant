@@ -1,7 +1,7 @@
-// The apps of this PC and their icons. The Apps folder of Windows has both the Start menu and the Store. Reading takes a
+// The apps of this PC, icons, opening and dragging. The Apps folder of Windows has both the Start menu and the Store. Reading takes a
 // while, so threads do it. They send what they found to the window, which owns it from then on.
 module sextant::shell;
-import sextant::files, sextant::match, sextant::win, std::os::win32, std::collections::list, std::thread;
+import sextant::files, sextant::match, sextant::query, sextant::win, std::os::win32, std::collections::list, std::thread;
 
 struct App
 {
@@ -14,7 +14,7 @@ struct App
 
 struct Icon
 {
-	String id;     // Owned, as are the pixels
+	String place;  // What it was asked for with. Owned, as are the pixels
 	uint[] pixels; // BGRA, multiplied, from the top. Empty if there is none
 	int size;
 }
@@ -26,30 +26,34 @@ struct Size @private { int width; int height; }
 struct BitmapInfo @private { uint size; int width; int height; ushort planes; ushort bits; uint compression; uint[5] more; uint[3] masks; }
 struct Bitmap @private { int type; int width; int height; int row; ushort planes; ushort bits; void* data; }
 
-extern fn int co_initialize(void* reserved, uint mode) @cname("CoInitializeEx") @private;
-extern fn void co_uninitialize() @cname("CoUninitialize") @private;
-extern fn void co_task_free(void* memory) @cname("CoTaskMemFree") @private;
+extern fn int co_initialize(void* reserved, uint mode) @cname("CoInitializeEx");
+extern fn void co_uninitialize() @cname("CoUninitialize");
+extern fn void co_task_free(void* memory) @cname("CoTaskMemFree");
 extern fn int known_item(Win32_GUID* folder, uint flags, void* token, Win32_GUID* id, void** out) @cname("SHGetKnownFolderItem") @private;
 extern fn int item_from_name(WString name, void* context, Win32_GUID* id, void** out) @cname("SHCreateItemFromParsingName") @private;
 extern fn int get_object(void* object, int size, void* out) @cname("GetObjectW") @private;
 extern fn int get_pixels(void* dc, void* bitmap, uint first, uint rows, void* pixels, BitmapInfo* info, uint usage) @cname("GetDIBits") @private;
 extern fn void* shell_execute(win::Window window, WString verb, WString file, WString parameters, WString folder, int show) @cname("ShellExecuteW") @private;
+extern fn uint attributes_of(WString path) @cname("GetFileAttributesW") @private;
+extern fn int do_drag_drop(win::Window window, void* data, void* source, uint effects, uint* effect) @cname("SHDoDragDrop") @private;
 extern fn Win32_BOOL allow_front(uint process) @cname("AllowSetForegroundWindow") @private;
 
 const Win32_GUID APPS_FOLDER @private = { 0x1e87508d, 0x89c2, 0x42f0, x"8a7e645a0f50ca58" };
 const Win32_GUID ENUM_ITEMS @private = { 0x94f60519, 0x2850, 0x4924, x"aa5ad15e84868039" };
 const Win32_GUID ID_ENUM @private = { 0x70629033, 0xe363, 0x4a28, x"a5670db78006e6d7" };
 const Win32_GUID ID_ITEM @private = { 0x43826d1e, 0xe718, 0x42ee, x"bc55a1e261c37bfe" };
+const Win32_GUID DATA_OF_ITEM @private = { 0xb8c0bd9f, 0xed24, 0x455c, x"83e6d5390c4fe8c4" };
+const Win32_GUID ID_DATA @private = { 0x0000010e, 0x0000, 0x0000, x"c000000000000046" };
 const Win32_GUID ID_IMAGES @private = { 0xbcc18b79, 0xba16, 0x442f, x"80c48a59c30c463b" };
 
-macro call(void* object, int $slot, $Method, ...) @private => (($Method)(*(void***)object)[$slot])(object, ...$vaarg);
+macro call(void* object, int $slot, $Method, ...) => (($Method)(*(void***)object)[$slot])(object, ...$vaarg);
 alias Release @private = fn uint(void*);
 alias Bind @private = fn int(void*, void*, Win32_GUID*, Win32_GUID*, void**);
 alias NextItem @private = fn int(void*, uint, void**, uint*);
 alias GetName @private = fn int(void*, int, Char16**);
 alias GetImage @private = fn int(void*, Size, int, void**);
 
-fn void release(void* object) @private
+fn void release(void* object)
 {
 	if (object) call(object, 2, Release);
 }
@@ -68,13 +72,13 @@ fn void free_icons(Icons* icons)
 {
 	foreach (&icon : *icons)
 	{
-		files::set_text(&icon.id, "");
+		files::set_text(&icon.place, "");
 		if (icon.pixels.len > 0) mem::free(icon.pixels.ptr);
 	}
 	icons.free();
 }
 
-const sz THREAD_POOL @private = 16 * 1024; // C3 gives only the first thread temporary memory by itself
+const sz THREAD_POOL = 16 * 1024; // C3 gives only the first thread temporary memory by itself
 
 // ---- Reading the apps
 
@@ -146,15 +150,15 @@ struct IconJob @private
 {
 	win::Window window;
 	int size;
-	List{String} ids;
+	List{String} places;
 }
 
-fn bool start_icons(win::Window window, String[] ids, int size) // Copies the ids
+fn bool start_icons(win::Window window, String[] places, int size) // A place is a path, or that of an app. Copies them
 {
 	IconJob* job = mem::new(IconJob);
 	*job = { .window = window, .size = size };
-	job.ids.init(mem);
-	foreach (id : ids) job.ids.push(id.copy(mem));
+	job.places.init(mem);
+	foreach (place : places) job.places.push(place.copy(mem));
 	Thread thread;
 	if (catch thread.create(&icons_on_thread, job))
 	{
@@ -167,8 +171,8 @@ fn bool start_icons(win::Window window, String[] ids, int size) // Copies the id
 
 fn void free_job(IconJob* job) @private
 {
-	foreach (id : job.ids) id.free(mem);
-	job.ids.free();
+	foreach (place : job.places) place.free(mem);
+	job.places.free();
 	mem::free(job);
 }
 
@@ -182,14 +186,11 @@ fn int icons_on_thread(void* data) @private
 	icons.init(mem);
 	@pool_init(mem, THREAD_POOL)
 	{
-		foreach (id : job.ids)
+		foreach (place : job.places)
 		{
 			Icon icon = { .size = job.size };
-			files::set_text(&icon.id, id);
-			@pool()
-			{
-				icon.pixels = read_icon(string::tformat(`shell:AppsFolder\%s`, id), job.size);
-			};
+			files::set_text(&icon.place, place);
+			@pool() { icon.pixels = read_icon(place, job.size); };
 			icons.push(icon);
 		}
 	};
@@ -251,11 +252,54 @@ fn void multiply(uint[] pixels) // Unless it was done already. That shows when n
 
 // ---- Starting
 
+const String APPS = `shell:AppsFolder\`;
+
+fn String place_of_app(String id) => string::tformat("%s%s", APPS, id); // Temporary
+
 fn bool start_app(String id) => @pool()
 {
+	return start(place_of_app(id), "");
+}
+
+fn bool open_file(String path) => @pool() // With the program that Windows has for it. A folder in the Explorer
+{
+	return start(path, query::folder_of(path, path.len));
+}
+
+fn bool start(String place, String folder) @private
+{
 	const uint ANY_PROCESS = 0xFFFFFFFF;
-	WString? wide = string::tformat(`shell:AppsFolder\%s`, id).to_temp_wstring();
+	WString? wide = place.to_temp_wstring();
+	WString? wide_folder = folder.to_temp_wstring();
 	if (catch wide) return false;
+	if (catch wide_folder) return false;
 	allow_front(ANY_PROCESS); // The new window comes to the front
-	return (uptr)shell_execute(null, null, wide, null, null, 1) > 32;
+	return (uptr)shell_execute(null, null, wide, null, folder.len > 0 ? wide_folder : (WString)null, 1) > 32;
+}
+
+fn bool exists(String path) => @pool()
+{
+	WString? wide = path.to_temp_wstring();
+	if (catch wide) return false;
+	return attributes_of(wide) != 0xFFFFFFFF;
+}
+
+// ---- Dragging
+
+// Until the mouse button is released. Returns whether something took the file. Only as a copy or a link: nobody expects
+// that a launcher moves the file away
+fn bool drag(win::Window window, String path) => @pool()
+{
+	void* item;
+	void* data;
+	WString? wide = path.to_temp_wstring();
+	if (catch wide) return false;
+	if (item_from_name(wide, null, &&ID_ITEM, &item) < 0) return false;
+	defer release(item);
+	if (call(item, 3, Bind, null, &&DATA_OF_ITEM, &&ID_DATA, &data) < 0) return false;
+	defer release(data);
+	const uint COPY_OR_LINK = 1 | 4;
+	const int DROPPED = 0x40100;
+	uint effect;
+	return do_drag_drop(window, data, null, COPY_OR_LINK, &effect) == DROPPED && effect != 0;
 }

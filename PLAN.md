@@ -19,7 +19,8 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
 4. [x] **Apps.** Start menu and Store apps with icons, fuzzy search, and an order that learns from what you pick.
 5. [x] **Shortcuts for apps.** Record one in the Shortcuts panel (Ctrl+K), CapsLock combinations included. It focuses the app, or starts it if it isn't running. Shortcuts already taken are reported.
    Not tried yet: recording with a real keyboard, and apps of the Store.
-6. [ ] **Files.** Results from Windows Search, `f` for files only, aliases you can change, and dragging into other apps. The search sits behind one small interface, so Everything can be added without touching the rest.
+6. [x] **Files.** Results from Windows Search, `f` for files only, aliases you can change, and dragging into other apps. The search sits behind one small interface, so Everything can be added without touching the rest.
+   Files opened before are found at once, all others after the apps. An actual drag works. Not tried yet: files on a network drive, and Windows Search turned off.
 7. [ ] **Clipboard.** Text, images and files, searchable, with previews. Kept on disk for 90 days or up to 1 GB, both adjustable. Skips what password managers mark as private.
    **Snippets** come with it, since both paste into the app you were in: write them in the app, find them by name or keyword, and Enter pastes. Expanding a keyword as you type it anywhere is a setting, off at first because it has to watch the keyboard.
 8. [ ] **Finish.** Contrast theme, keyboard only, animation off, 100 to 200% scaling, README, and a zip from `release`.

@@ -1,6 +1,6 @@
 // One frame: frost header with the field, a list on pastel, and a frost footer (M1).
 module sextant::app;
-import sextant::edit, sextant::look, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::math;
+import sextant::edit, sextant::look, sextant::query, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::math;
 
 const Style QUERY_STYLE = { .size = 16 };
 
@@ -61,7 +61,7 @@ fn void draw_query(Box box) // A well (M3)
 	Box inner = { box.x + 36, box.y + 2, box.width - 46, box.height - 4 };
 	app.query_box = inner;
 	String text = app.query.str();
-	if (text.len == 0) render::text(app.view == SHORTCUTS ? "Which app should get a shortcut?" : "Search apps", inner, p.muted, QUERY_STYLE);
+	if (text.len == 0) render::text(app.view == SHORTCUTS ? "Which app should get a shortcut?" : "Search apps and files", inner, p.muted, QUERY_STYLE);
 	const float ANY = 100000;
 	Caret caret = render::caret_at(text, QUERY_STYLE, ANY, edit::units_before(text, app.query.caret));
 	float* scroll = &app.query_scroll;
@@ -82,7 +82,7 @@ fn void draw_list(Box box)
 	Palette* p = &app.look.palette;
 	if (app.found.len() == 0)
 	{
-		String text = !app.has_apps ? "Reading the apps…" : app.query.str().trim().len > 0 ? "Nothing found" : "No apps found";
+		String text = nothing_text();
 		add_part({ .role = TEXT, .box = box }, text);
 		render::text(text, box, p.muted, { .is_centered = true });
 		return;
@@ -104,24 +104,43 @@ fn void draw_list(Box box)
 	if (is_sliding) render::unlayer();
 }
 
-fn void draw_row(Box box, sz i)
+fn String nothing_text() // Why there is no result
+{
+	Query q = query::read(app.query.str(), app.view == SEARCH ? app.settings.files_alias() : "");
+	if (q.scope == ALL && !app.has_apps) return "Reading the apps…";
+	if (app.wanted.len > 0 && app.is_finding) return "Searching…";
+	if (app.wanted.len > 0 && app.is_index_broken) return "Windows Search does not answer, so files cannot be found";
+	if (q.scope == FILES && app.wanted.len == 0) return "Type at least two letters of the name of a file";
+	return q.text.len > 0 ? "Nothing found" : "No apps found";
+}
+
+fn void draw_row(Box box, sz i) => @pool()
 {
 	Palette* p = &app.look.palette;
-	App* one = app.apps.get_ref(app.found[i].app);
+	App* one = app_at(i);
+	File* file = file_at(i);
 	bool is_current = i == app.current;
-	ulong id = add_part({ .action = RESULT, .value = i, .key = one.id, .role = ITEM, .box = box, .is_on = is_current, .takes_focus = true }, one.name);
+	String name = one ? one.name : file.name();
+	String folder = file ? query::folder_of(file.path, 44) : "";
+	ulong id = add_part({ .action = RESULT, .value = i, .role = ITEM, .box = box, .is_on = is_current, .takes_focus = true }, file ? string::tformat("%s, %s", name, folder) : name);
 	plate(id, box, 6, ROW, is_current);
-	if (one.picture) render::draw_picture(one.picture, { box.x + 8, box.y + 8, ICON, ICON });
+	void* picture = one ? one.picture : file.picture;
+	if (picture) render::draw_picture(picture, { box.x + 8, box.y + 8, ICON, ICON });
 	uint muted = is_current ? p.on_accent : p.muted;
 	float right = box.right() - 12;
-	if (app.view == SEARCH) right = detail("App", right, box, muted) - 16;
-	@pool()
-	{
-		Binding* binding = app.shortcuts.of_app(one.id);
-		if (binding) right = detail(binding.keys.text(), right, box, is_current ? p.on_accent : p.text) - 16;
-	};
+	if (app.view == SEARCH) right = detail(one ? "App" : file.is_folder ? "Folder" : "File", right, box, muted) - 16;
+	Binding* binding = one ? app.shortcuts.of_app(one.id) : null;
+	if (binding) right = detail(binding.keys.text(), right, box, is_current ? p.on_accent : p.text) - 16;
 	float x = box.x + 52;
-	render::text(one.name, { x, box.y, right - x, box.height }, is_current ? p.on_accent : p.text, { .size = 14 });
+	if (folder.len > 0) // Gets what the name leaves, but the name gets no more than about half
+	{
+		float room = right - x;
+		float left = room - 24 - render::text_size(name, { .size = 14 }).x;
+		float wide = math::min(math::ceil(render::text_size(folder).x), math::max(room * 0.45f, left));
+		render::text(folder, { right - wide, box.y, wide + 1, box.height }, muted);
+		right -= wide + 16;
+	}
+	render::text(name, { x, box.y, right - x, box.height }, is_current ? p.on_accent : p.text, { .size = 14 });
 }
 
 fn float detail(String text, float right, Box row, uint color) // At the end of a row. Returns where it begins

@@ -18,23 +18,23 @@ struct Recording
 	String problem;  // Why the last one cannot be taken
 }
 
-fn void show_view(View view) // What was typed and chosen stays
+fn void show_view(View view) => @pool() // What was typed and chosen stays
 {
 	if (view == app.view) return;
-	String id = app.current < app.found.len() ? app.apps[app.found[app.current].app].id : "";
+	String place = place_at(app.current);
 	app.view = view;
 	app.slide.set(view == SHORTCUTS ? VIEW_WAY : -VIEW_WAY); // Deeper comes from the right
 	app.slide.aim(0, look::seconds_for(VIEW_WAY, app.look.is_animated));
 	search();
-	foreach (i, found : app.found) if (app.apps[found.app].id == id) choose(i);
+	choose_place(place);
 }
 
 // ---- Recording
 
 fn void record(sz row)
 {
-	if (row >= app.found.len()) return;
-	App* one = app.apps.get_ref(app.found[row].app);
+	App* one = app_at(row);
+	if (!one) return;
 	app.current = row;
 	files::set_text(&app.recording.app, one.id);
 	files::set_text(&app.recording.name, one.name);

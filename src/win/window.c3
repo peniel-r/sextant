@@ -18,6 +18,7 @@ const uint WM_ICONS = 0x8004; // l: List{Icon}*
 const uint WM_SHORTCUT = 0x8005; // One with CapsLock was pressed. w: Shortcut.pack()
 const uint WM_RECORDED = 0x8006; // The same, while recording
 const uint WM_LOCK = 0x8007;     // CapsLock was pressed alone
+const uint WM_FILES = 0x8008;    // Files were found. l: index::Answer*
 
 constset Key : int
 {

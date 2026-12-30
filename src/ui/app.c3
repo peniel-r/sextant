@@ -2,7 +2,7 @@
 // on_... get what the user does. Nothing here waits.
 module sextant::app;
 import sextant::edit, sextant::files, sextant::look, sextant::match, sextant::picks, sextant::render, sextant::settings;
-import sextant::keys, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::collections::list, std::math, std::sort;
+import sextant::index, sextant::keys, sextant::query, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::collections::list, std::math, std::sort;
 
 const float WIDTH = 680;
 const float HEADER = 56;
@@ -17,7 +17,9 @@ const sz MOST = 60; // Results
 
 struct Found
 {
-	sz app; // Its place in the list of apps
+	bool is_file; // Or an app
+	sz at;        // Its place in the list of files or of apps
+	bool is_later; // It comes after everything that is not: it arrived later
 	int score;
 	long picked;
 }
@@ -48,9 +50,17 @@ struct State
 	bool is_reading;
 	double read_at;
 	bool waits_for_icons;
+	List{File} files;
+	String wanted;   // What to find files for, or empty. Owned
+	String answered; // What the last answer was for. Owned
+	bool is_finding;
+	bool is_index_broken;
 	List{Found} found;
 	sz current;
 	Spring scroll;
+	bool can_drag;   // The mouse button went down on a file
+	Point pressed_at;
+	String dragged;  // The path of a file that has to follow the mouse from now on. Owned
 	String trouble;  // Shown in the footer. Owned
 	View view;
 	Spring slide;    // How far the list is from its place, after the view has changed
@@ -87,6 +97,7 @@ fn void start()
 	app.parts.all.init(mem);
 	app.found.init(mem);
 	app.apps.init(mem);
+	app.files.init(mem);
 	app.query.init("");
 }
 
@@ -94,12 +105,14 @@ fn void stop()
 {
 	drop_pictures();
 	shell::free_apps(&app.apps);
+	foreach (&one : app.files) files::set_text(&one.path, "");
+	app.files.free();
 	app.found.free();
 	app.parts.all.free();
 	app.picks.free();
 	app.query.free();
 	app.shortcuts.free();
-	foreach (text : (String*[]) { &app.trouble, &app.recording.app, &app.recording.name, &app.recording.problem }) files::set_text(text, "");
+	foreach (text : (String*[]) { &app.trouble, &app.wanted, &app.answered, &app.dragged, &app.recording.app, &app.recording.name, &app.recording.problem }) files::set_text(text, "");
 	app = {};
 }
 
@@ -133,7 +146,9 @@ fn void open()
 	app.recording.shown = 0;
 	app.pressed = app.hovered = 0;
 	app.lights = {};
+	report("");
 	read_apps();
+	remember_files();
 	search();
 }
 
@@ -197,13 +212,24 @@ fn void on_icons(Icons* icons) // Takes them over
 	app.waits_for_icons = false;
 	foreach (&icon : *icons)
 	{
-		App* one = find_app(icon.id);
-		if (!one || one.picture || icon.pixels.len == 0) continue;
-		one.picture = render::picture(icon.pixels, icon.size, icon.size);
+		if (icon.pixels.len == 0) continue;
+		void** picture = picture_of(icon.place);
+		if (picture && !*picture) *picture = render::picture(icon.pixels, icon.size, icon.size);
 	}
 	shell::free_icons(icons);
 	mem::free(icons);
 	app.is_dirty = true;
+}
+
+fn void** picture_of(String place)
+{
+	if (place.starts_with(shell::APPS))
+	{
+		App* one = find_app(place[shell::APPS.len..]);
+		return one ? &one.picture : null;
+	}
+	foreach (&one : app.files) if (one.path == place) return &one.picture;
+	return null;
 }
 
 fn void drop_pictures() // Before the device goes, or when the scale changes
@@ -213,22 +239,29 @@ fn void drop_pictures() // Before the device goes, or when the scale changes
 		if (one.picture) render::free_picture(&one.picture);
 		one.is_asked = false;
 	}
+	foreach (&one : app.files)
+	{
+		if (one.picture) render::free_picture(&one.picture);
+		one.is_asked = false;
+	}
 }
 
-fn void ask_for_icons() // Of the rows that can be seen
+fn void ask_for_icons() => @pool() // Of the rows that can be seen
 {
 	if (app.waits_for_icons || !app.window) return;
-	String[ROWS + 2] ids;
+	String[ROWS + 2] places;
 	sz count;
 	sz first = math::max((sz)0, (sz)(app.scroll.value / (ROW + GAP)));
-	for (sz i = first; i < app.found.len() && i < first + ids.len; i++)
+	for (sz i = first; i < app.found.len() && i < first + places.len; i++)
 	{
-		App* one = app.apps.get_ref(app.found[i].app);
-		if (one.picture || one.is_asked) continue;
-		one.is_asked = true;
-		ids[count++] = one.id;
+		App* one = app_at(i);
+		File* file = file_at(i);
+		if (one ? one.picture || one.is_asked : file.picture || file.is_asked) continue;
+		if (one) one.is_asked = true;
+		if (file) file.is_asked = true;
+		places[count++] = place_at(i);
 	}
-	if (count > 0) app.waits_for_icons = shell::start_icons(app.window, ids[:count], (int)math::round(ICON * render::scale()));
+	if (count > 0) app.waits_for_icons = shell::start_icons(app.window, places[:count], (int)math::round(ICON * render::scale()));
 }
 
 // ---- Searching
@@ -239,14 +272,19 @@ fn void search()
 	app.current = 0;
 	app.scroll.set(0);
 	app.is_dirty = true;
-	String typed = app.query.str().trim();
+	bool is_search = app.view == SEARCH;
+	Query q = query::read(app.query.str(), is_search ? app.settings.files_alias() : "");
+	String typed = q.text;
 	Name wanted = match::prepare(typed);
+	find_files(is_search ? typed : "");
 	@pool()
 	{
 		String small = typed.to_lower_tcopy();
+		if (is_search) add_found_files(&q, small);
 		foreach (i, &one : app.apps)
 		{
-			Found found = { .app = i };
+			if (q.scope == FILES) break;
+			Found found = { .at = i };
 			if (typed.len > 0)
 			{
 				found.score = match::score(&one.key, &wanted);
@@ -268,20 +306,33 @@ fn void search()
 	while (app.view == SEARCH && app.found.len() > MOST) (void)app.found.pop();
 }
 
-fn int compare_found(Found a, Found b) // The list of apps is in the order of the names, so its place decides at last
+fn int compare_found(Found a, Found b) // The lists are in a good order already, so the place in them decides at last
 {
+	if (a.is_later != b.is_later) return a.is_later ? 1 : -1;
 	if (a.score != b.score) return a.score > b.score ? -1 : 1;
 	if (a.picked != b.picked) return a.picked > b.picked ? -1 : 1;
-	return a.app < b.app ? -1 : a.app > b.app ? 1 : 0;
+	if (a.is_file != b.is_file) return a.is_file ? 1 : -1;
+	return a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
 }
 
-fn void search_again() => @pool() // After the apps were read. The same one stays chosen
+fn void search_again() => @pool() // After apps were read or files were found. The same one stays chosen
 {
-	String id = app.current < app.found.len() ? app.apps[app.found[app.current].app].id.tcopy() : "";
+	String place = place_at(app.current);
 	bool was_moved = app.is_moved;
 	search();
-	if (!was_moved) return;
-	foreach (i, found : app.found) if (app.apps[found.app].id == id) choose(i);
+	if (was_moved) choose_place(place);
+}
+
+fn void choose_place(String place)
+{
+	for (sz i = 0; i < app.found.len(); i++)
+	{
+		bool is_it;
+		@pool() { is_it = place_at(i) == place; };
+		if (!is_it) continue;
+		choose(i);
+		return;
+	}
 }
 
 fn void choose(sz row)
@@ -312,8 +363,13 @@ fn void run(sz row)
 		record(row);
 		return;
 	}
-	if (row >= app.found.len()) return;
-	App* one = app.apps.get_ref(app.found[row].app);
+	if (File* file = file_at(row))
+	{
+		open_file(file);
+		return;
+	}
+	App* one = app_at(row);
+	if (!one) return;
 	app.picks.add(app.query.str(), one.id);
 	app.has_picked = true;
 	if (!shell::start_app(one.id))
@@ -357,11 +413,28 @@ fn bool on_mouse_move(float x, float y) // Whether something has to be drawn
 		app.query.place(query_position(x), true);
 		return true;
 	}
+	const float DELIBERATE = 5; // A click that slips is still a click
+	if (app.can_drag && math::abs(x - app.pressed_at.x) + math::abs(y - app.pressed_at.y) > DELIBERATE) begin_drag();
 	Part* part = app.parts.at(x, y);
 	ulong id = part ? part.id : 0;
 	if (id == app.hovered) return app.is_dirty;
 	app.hovered = id;
 	return true;
+}
+
+fn void begin_drag()
+{
+	app.can_drag = false;
+	File* file = file_at(app.current);
+	if (!file) return;
+	app.pressed = 0;
+	files::set_text(&app.dragged, file.path);
+}
+
+fn void on_dragged(bool is_taken)
+{
+	foreach (&one : app.files) if (is_taken && one.path == app.dragged) learn(one);
+	files::set_text(&app.dragged, "");
 }
 
 fn void on_mouse_down(float x, float y, bool is_double)
@@ -370,6 +443,13 @@ fn void on_mouse_down(float x, float y, bool is_double)
 	app.is_dirty = true;
 	Part* part = app.parts.at(x, y);
 	app.pressed = part ? part.id : 0;
+	if (part && part.action == RESULT && file_at((sz)part.value))
+	{
+		app.current = (sz)part.value;
+		app.is_moved = true; // It stays the current one when files arrive
+		app.can_drag = true;
+		app.pressed_at = { x, y };
+	}
 	if (!part || part.action != FIELD) return;
 	if (is_double)
 	{
@@ -387,6 +467,7 @@ fn void on_mouse_up(float x, float y)
 	ulong pressed = app.pressed;
 	app.pressed = 0;
 	app.is_selecting = false;
+	app.can_drag = false;
 	Part* part = app.parts.at(x, y);
 	if (part && part.id == pressed) act(part, true);
 }

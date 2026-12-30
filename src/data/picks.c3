@@ -78,6 +78,17 @@ fn int Picks.bonus(&self, String typed, String id)
 	return is_newest ? bonus + 2000 : bonus;
 }
 
+fn void Picks.remove(&self, String id) // It does not exist any more
+{
+	for (sz i = self.all.len(); i > 0; i--)
+	{
+		Pick* pick = self.all.get_ref(i - 1);
+		if (pick.id != id) continue;
+		pick.free();
+		self.all.remove_at(i - 1);
+	}
+}
+
 fn long Picks.last_of(&self, String id) // When it was picked last. 0: never
 {
 	long at;

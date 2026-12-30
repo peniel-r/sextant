@@ -28,7 +28,7 @@ if ($times.apps -lt 1) { throw 'No apps were found, so nothing real was measured
 
 # Hidden and with results, after they have settled. At the same time: processor time is counted for each of them alone
 $hidden = Start-Program @()
-$shown = Start-Program @('--show', '--type', 's')
+$shown = Start-Program @('--show', '--type', 're')
 try {
     Start-Sleep 6
     $before = (Get-Usage $hidden), (Get-Usage $shown)
