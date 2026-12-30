@@ -185,7 +185,7 @@ fn void draw_recording(Box area) // A question in the middle, over the veil (M6)
 		add_part({ .action = NOTHING, .role = BUTTON, .box = { 0, 0, WIDTH, HEIGHT } }, "");
 	}
 	render::fill(box, p.pastel, 8);
-	render::outline(box, p.is_contrast ? p.text : p.hairline, 8, hair());
+	render::outline(box, p.is_contrast ? p.text : p.hairline, 8, p.is_contrast ? 2 : hair());
 	@pool()
 	{
 		Binding* now = app.shortcuts.of_app(r.app);

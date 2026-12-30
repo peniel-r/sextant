@@ -1,7 +1,7 @@
 // Files among the results. Those opened before are known at once, the others come from the index a moment later. So what
 // arrives later never pushes away what the Enter key would have opened.
 module sextant::app;
-import sextant::clips, sextant::files, sextant::index, sextant::match, sextant::picks, sextant::query, sextant::render, sextant::shell;
+import sextant::clips, sextant::files, sextant::index, sextant::look, sextant::match, sextant::picks, sextant::query, sextant::render, sextant::shell;
 import std::collections::list;
 
 const String FILE_PICK = "file:";     // Before the path, when it was picked. Apps can have a path as their id, too
@@ -16,6 +16,7 @@ struct File
 	bool is_remembered; // It was opened before
 	bool is_hit;        // Of the last answer
 	void* picture;
+	Tone tone;
 	bool is_asked;
 }
 

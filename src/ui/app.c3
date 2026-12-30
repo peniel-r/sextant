@@ -211,6 +211,7 @@ fn void on_apps(Apps* fresh) // Takes them over
 		App* old = find_app(one.id);
 		if (!old) continue;
 		one.picture = old.picture;
+		one.tone = old.tone;
 		one.is_asked = old.is_asked;
 		old.picture = null;
 	}
@@ -256,22 +257,32 @@ fn void on_icons(Icons* icons) // Takes them over
 	foreach (&icon : *icons)
 	{
 		if (icon.pixels.len == 0) continue;
-		void** picture = picture_of(icon.place);
-		if (picture && !*picture) *picture = render::picture(icon.pixels, icon.size, icon.size);
+		Tone* tone;
+		void** picture = picture_of(icon.place, &tone);
+		if (!picture || *picture) continue;
+		*picture = render::picture(icon.pixels, icon.size, icon.size);
+		*tone = look::tone_of(icon.pixels);
 	}
 	shell::free_icons(icons);
 	mem::free(icons);
 	app.is_dirty = true;
 }
 
-fn void** picture_of(String place)
+fn void** picture_of(String place, Tone** tone)
 {
 	if (place.starts_with(shell::APPS))
 	{
 		App* one = find_app(place[shell::APPS.len..]);
-		return one ? &one.picture : null;
+		if (!one) return null;
+		*tone = &one.tone;
+		return &one.picture;
 	}
-	foreach (&one : app.files) if (one.path == place) return &one.picture;
+	foreach (&one : app.files)
+	{
+		if (one.path != place) continue;
+		*tone = &one.tone;
+		return &one.picture;
+	}
 	return null;
 }
 

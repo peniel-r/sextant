@@ -18,14 +18,15 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
    Tried by a person on 2026-12-30: Alt+Space, the menu of the tray icon, and closing by a click elsewhere.
 4. [x] **Apps.** Start menu and Store apps with icons, fuzzy search, and an order that learns from what you pick.
 5. [x] **Shortcuts for apps.** Record one in the Shortcuts panel (Ctrl+K), CapsLock combinations included. It focuses the app, or starts it if it isn't running. Shortcuts already taken are reported.
-   Not tried yet: recording with a real keyboard, and apps of the Store.
+   Not tried yet: recording with the hands on a keyboard instead of simulated keys, and apps of the Store.
 6. [x] **Files.** Results from Windows Search, `f` for files only, aliases you can change, and dragging into other apps. The search sits behind one small interface, so Everything can be added without touching the rest.
    Files opened before are found at once, all others after the apps. An actual drag works. Not tried yet: files on a network drive, and Windows Search turned off.
 7. [x] **Clipboard.** Text, images and files, searchable, with previews. Kept on disk for 90 days or up to 1 GB, both adjustable. Skips what password managers mark as private.
    **Snippets** come with it, since both paste into the app you were in: write them in the app, find them by name or keyword, and Enter pastes. Expanding a keyword as you type it anywhere is a setting, off at first because it has to watch the keyboard.
    A copied video shows a still frame; Enter opens the player and Ctrl+Enter pastes the file. Folders that programs fill (`build`, `node_modules`) now come last among the files.
    Not tried yet: a real password manager (only the marks they set), copying from Office or a browser, pasting into a program that runs as administrator, expanding with other keyboard layouts, and a video actually opening in the player.
-8. [ ] **Finish.** Contrast theme, keyboard only, animation off, 100 to 200% scaling, README, and a zip from `release`.
+8. [x] **Finish.** Contrast theme, keyboard only, animation off, 100 to 200% scaling, README, and a zip from `release`.
+   Every view in light, dark, contrast, with a yellow and a gray accent, without animation and transparency, and at 100, 150 and 200%, with `--look`. Everything with simulated keys only, and pressing the shortcut three times while it opens. Not tried yet: switching the real settings of Windows while it runs, a second screen with another scaling, and a screen reader read aloud.
 9. [ ] **Later: Everything.** If it is running, ask it instead of Windows Search. Nothing is bundled or installed.
 
 ## Budgets that `check` enforces

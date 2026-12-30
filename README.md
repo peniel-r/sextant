@@ -26,6 +26,8 @@ What is next is in the [plan](PLAN.md).
 | Ctrl+Enter | Paste a copied video. Enter opens it |
 | Esc | Back, close |
 
+Everything works without a mouse. In the editor of a snippet, Tab goes to the next field, and Esc or Ctrl+Enter saves.
+
 CapsLock pressed alone works as always. Windows shows Sextant every key while a shortcut with CapsLock is set, one is being recorded, or snippets expand while you type, and only then. No key is written anywhere.
 
 ## Clipboard and snippets
@@ -49,6 +51,10 @@ These are in `%APPDATA%\Sextant\settings.json`. Start Sextant again after a chan
 A file is missing? Windows may not have its folder in the index: Settings, Privacy & security, Searching Windows. A letter or word other than `f` can be set as `files` in `%APPDATA%\Sextant\settings.json`, for example `"files": "file"`. With `""` there is none.
 
 If another app has Alt+Space, close that app, or change `open` in `%APPDATA%\Sextant\settings.json`, for example to `"Ctrl+Space"`. Then start Sextant again. A right click on its icon next to the clock has "Start with Windows" and "Exit".
+
+## Install
+
+Unzip `sextant-…-windows-x64.zip` where it should stay, and start `sextant.exe`. It is not signed, so Windows may ask whether you trust it. To remove it, turn off "Start with Windows", choose Exit, and delete its folder, `%APPDATA%\Sextant` and `%LOCALAPPDATA%\Sextant`.
 
 ## Build
 

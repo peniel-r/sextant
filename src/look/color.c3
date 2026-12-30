@@ -52,6 +52,40 @@ fn uint from_hsl(float hue, float saturation, float lightness)
 	return result;
 }
 
+struct Tone // Of an icon that somebody else has drawn
+{
+	bool is_pale; // It cannot be seen on something light
+	bool is_dark; // Or on something dark
+}
+
+fn Tone tone_of(uint[] pixels) // Multiplied by their opacity. What cannot be seen has less than a tenth with 3:1 (W4)
+{
+	sz seen;
+	sz on_light;
+	sz on_dark;
+	for (sz i = 0; i < pixels.len; i += 3) // Some of them are enough
+	{
+		uint pixel = pixels[i];
+		uint opacity = pixel >> 24;
+		if (opacity < 128) continue;
+		uint color = 0xFF000000;
+		for (uint shift = 0; shift < 24; shift += 8)
+		{
+			uint channel = (pixel >> shift & 0xFF) * 255 / opacity;
+			color |= (channel < 255 ? channel : 255) << shift;
+		}
+		seen++;
+		if (contrast(color, 0xFFF7F7F7) >= 3) on_light++;
+		if (contrast(color, 0xFF1C1F22) >= 3) on_dark++;
+	}
+	return { .is_pale = on_light * 10 < seen, .is_dark = on_dark * 10 < seen };
+}
+
+fn bool Tone.is_lost_on(&self, uint surface)
+{
+	return (self.is_pale && contrast(0xFFFFFFFF, surface) < 3) || (self.is_dark && contrast(0xFF000000, surface) < 3);
+}
+
 fn uint with_opacity(uint color, float opacity) => (color & 0xFFFFFF) | (uint)((float)(color >> 24) * opacity + 0.5f) << 24;
 
 fn uint mix(uint below, uint above, float amount) // Opaque

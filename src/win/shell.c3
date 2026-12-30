@@ -1,7 +1,7 @@
-// The apps of this PC, icons, opening and dragging. The Apps folder of Windows has both the Start menu and the Store. Reading takes a
-// while, so threads do it. They send what they found to the window, which owns it from then on.
+// The apps of this PC, icons, opening and dragging. The Apps folder of Windows has both the Start menu and the Store.
+// Reading takes a while, so threads do it. They send what they found to the window, which owns it from then on.
 module sextant::shell;
-import sextant::files, sextant::match, sextant::query, sextant::win, std::os::win32, std::collections::list, std::thread;
+import sextant::files, sextant::look, sextant::match, sextant::query, sextant::win, std::os::win32, std::collections::list, std::thread;
 
 struct App
 {
@@ -9,6 +9,7 @@ struct App
 	String id;   // Its name in the Apps folder
 	Name key;
 	void* picture; // Belongs to render
+	Tone tone;
 	bool is_asked; // Its icon is on its way, or there is none
 }
 

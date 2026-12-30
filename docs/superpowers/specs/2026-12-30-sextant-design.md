@@ -33,6 +33,8 @@ One small program instead of Flow Launcher, AutoHotkey and Ditto: it starts apps
 
 **(call)** The current row is moved by the arrow keys while the field keeps the focus, as in every launcher. Screen readers are told about the current row.
 
+**(call)** An icon that cannot be seen on its row, such as a white one in the light theme, gets a plate behind it (W4). In a contrast theme nothing is veiled while a shortcut is recorded; the question has a thick frame instead (W1).
+
 ## Behavior
 
 - **Apps** come from the Apps folder of Windows, which has both the Start menu and the Store. Fuzzy search; what was picked for the same letters before comes first.

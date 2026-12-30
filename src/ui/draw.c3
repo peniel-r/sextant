@@ -25,7 +25,7 @@ fn void? frame()
 	render::fill({ 0, 0, WIDTH, HEADER }, frost()); // Not below the veil, or the windows behind would show
 	render::fill({ 0, HEADER, WIDTH, LIST }, app.look.palette.pastel);
 	render::fill({ 0, HEADER + LIST, WIDTH, FOOTER }, frost());
-	float veil = 1 - 0.6f * app.recording.shown; // What cannot be used now is at 40% (M6)
+	float veil = app.look.palette.is_contrast ? 1 : 1 - 0.6f * app.recording.shown; // What cannot be used now is at 40% (M6), but not in a contrast theme (W1)
 	if (veil < 1) render::layer(all, veil);
 	app.caret = {};
 	draw_header({ 0, 0, WIDTH, HEADER });
@@ -195,8 +195,8 @@ fn void draw_row(Box box, sz i) => @pool()
 	ulong id = add_part({ .action = RESULT, .value = i, .role = ITEM, .box = box, .is_on = is_current, .takes_focus = true }, file ? string::tformat("%s, %s", name, folder) : name);
 	plate(id, box, 6, ROW, is_current);
 	void* picture = one ? one.picture : file.picture;
-	if (picture) render::draw_picture(picture, { box.x + 8, box.y + 8, ICON, ICON });
 	uint muted = is_current ? p.on_accent : p.muted;
+	if (picture) draw_picture(picture, one ? &one.tone : &file.tone, { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.accent : p.pastel, muted);
 	bool is_own = one && one.id.starts_with(OWN);
 	if (is_own) draw_icon(view_of(one.id) == CLIPBOARD ? IconKind.CLIPBOARD : IconKind.LINES, { box.x + 8, box.y + 8, ICON, ICON }, muted);
 	float right = box.right() - 12;
@@ -213,6 +213,16 @@ fn void draw_row(Box box, sz i) => @pool()
 		right -= wide + 16;
 	}
 	render::text(name, { x, box.y, right - x, box.height }, is_current ? p.on_accent : p.text, { .size = 14 });
+}
+
+fn void draw_picture(void* picture, Tone* tone, Box box, uint below, uint plate) // A white icon on white would not be there
+{
+	if (tone.is_lost_on(below))
+	{
+		render::fill(box, plate, 6);
+		box = { box.x + 4, box.y + 4, box.width - 8, box.height - 8 };
+	}
+	render::draw_picture(picture, box);
 }
 
 fn float detail(String text, float right, Box row, uint color) // At the end of a row. Returns where it begins

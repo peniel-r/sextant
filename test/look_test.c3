@@ -78,3 +78,23 @@ fn void same_palette() // Or every message of Windows about any setting would dr
 	test::eq(dark.is_same(&light), false);
 	test::eq(dark.is_same(&other), false);
 }
+
+fn void icons_that_cannot_be_seen()
+{
+	uint[300] pixels; // The first third is empty
+	for (int i = 100; i < 300; i++) pixels[i] = 0xFFFFFFFF;
+	Tone white = look::tone_of(&pixels);
+	assert(white.is_pale && !white.is_dark);
+	assert(white.is_lost_on(0xFFF5F9FC) && white.is_lost_on(0xFFFFE600) && !white.is_lost_on(0xFF1C2024) && !white.is_lost_on(0xFF3F7E9C));
+	for (int i = 100; i < 300; i++) pixels[i] = 0x80808080; // White again, half of it to be seen through
+	white = look::tone_of(&pixels);
+	assert(white.is_pale && !white.is_dark);
+	for (int i = 100; i < 300; i++) pixels[i] = 0xFF000000;
+	Tone black = look::tone_of(&pixels);
+	assert(!black.is_pale && black.is_dark && black.is_lost_on(0xFF1C2024) && !black.is_lost_on(0xFFF5F9FC));
+	for (int i = 100; i < 160; i++) pixels[i] = 0xFFFFFFFF; // Enough of both
+	Tone both = look::tone_of(&pixels);
+	assert(!both.is_pale && !both.is_dark);
+	Tone none = look::tone_of(pixels[:100]);
+	assert(!none.is_pale && !none.is_dark);
+}

@@ -350,6 +350,11 @@ fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM
 			if ((w & 0xFFFF) == 0 && !m.is_quiet && app::app.is_open) app::close();
 			return 0;
 		case win::WM_SYSCOMMAND:
+			if ((w & 0xFFF0) == 0xF060) // Alt+F4 closes the window, not the program
+			{
+				app::close();
+				return 0;
+			}
 			if ((w & 0xFFF0) == 0xF100) return 0; // Letting go of Alt after the shortcut would wait for a menu
 		case win32::WM_MOUSEMOVE:
 			if (!m.is_tracking)
@@ -392,6 +397,12 @@ fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM
 			return 0;
 		case win::WM_ERASEBKGND: return 1;
 		case win::WM_NCACTIVATE: return win32::defWindowProcW(window, message, 1, l); // The backdrop stays
+		case win::WM_DISPLAYCHANGE:
+		case win::WM_DPICHANGED:
+			if (!m.is_visible) return 0; // It gets its place when it is shown
+			put_in_place();
+			app::app.is_dirty = true;
+			return 0;
 		case win::WM_SETTINGCHANGE:
 		case win32::WM_DWMCOLORIZATIONCOLORCHANGED:
 		case win::WM_THEMECHANGED:
