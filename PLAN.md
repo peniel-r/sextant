@@ -14,10 +14,11 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
    - A still frame of a video: 4.2 MB, 10.9 MB for a moment, 0.3 to 0.6 s.
    - Playing a video: 42 MB at 1080p and 69 MB at 1440p, without the window's own 13 MB. **So there is no inline playback:** a copied video shows a still frame, and Enter opens your player.
 2. [x] **Start the project.** Design document, `AGENTS.md`, `project.json`, `build.ps1` and `budgets.json`, with the tasks Almanac has. Only a person can run `publish`.
-3. [ ] **Window.** Alt+Space fades it in, Esc closes it. Frost header and footer, pastel list, glaze rows. One instance, a tray icon, and starting with Windows as a setting that is off at first.
-   Built, but not finished until a person has tried it: the real Alt+Space (Flow Launcher has it on this PC), the menu of the tray icon, "Start with Windows", and closing by a click elsewhere.
+3. [x] **Window.** Alt+Space fades it in, Esc closes it. Frost header and footer, pastel list, glaze rows. One instance, a tray icon, and starting with Windows as a setting that is off at first.
+   Tried by a person on 2026-12-30: Alt+Space, the menu of the tray icon, and closing by a click elsewhere.
 4. [x] **Apps.** Start menu and Store apps with icons, fuzzy search, and an order that learns from what you pick.
-5. [ ] **Shortcuts for apps.** Record one in an Applications panel, CapsLock combinations included. It focuses the app, or starts it if it isn't running. Shortcuts already taken are reported.
+5. [x] **Shortcuts for apps.** Record one in the Shortcuts panel (Ctrl+K), CapsLock combinations included. It focuses the app, or starts it if it isn't running. Shortcuts already taken are reported.
+   Not tried yet: recording with a real keyboard, and apps of the Store.
 6. [ ] **Files.** Results from Windows Search, `f` for files only, aliases you can change, and dragging into other apps. The search sits behind one small interface, so Everything can be added without touching the rest.
 7. [ ] **Clipboard.** Text, images and files, searchable, with previews. Kept on disk for 90 days or up to 1 GB, both adjustable. Skips what password managers mark as private.
    **Snippets** come with it, since both paste into the app you were in: write them in the app, find them by name or keyword, and Enter pastes. Expanding a keyword as you type it anywhere is a setting, off at first because it has to watch the keyboard.

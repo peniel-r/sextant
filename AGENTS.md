@@ -24,8 +24,8 @@ A launcher for Windows 11 in C3. Read [the design](docs/superpowers/specs/2026-1
 | `src/data` | Matching, what was picked, shortcuts, settings, files. Knows nothing of windows. Every change needs a test |
 | `src/look` | Colors and springs of AppDesign |
 | `src/render` | The only place that knows Direct2D. Interfaces are called by their slot; compare with the headers of the SDK |
-| `src/ui` | `app.c3` what the user does, `draw.c3` one frame, `widgets.c3`. `edit.c3` and `parts.c3` need no window |
-| `src/win` | Windows: messages, tray, the apps and their icons, UI Automation |
+| `src/ui` | `app.c3` what the user does, `panel.c3` shortcuts of apps, `draw.c3` one frame, `widgets.c3`. `edit.c3` and `parts.c3` need no window |
+| `src/win` | Windows: messages, tray, the apps and their icons, `keyboard.c3` the hook for CapsLock, `switch.c3` finding the window of an app, UI Automation |
 
 ## Rules
 

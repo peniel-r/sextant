@@ -84,12 +84,14 @@ fn void picks_survive_damage() => @pool()
 
 fn void reads_shortcuts() => @pool()
 {
-	foreach (text : (String[]) { "Alt+Space", "Ctrl+Alt+Shift+F12", "Win+Shift+Z", "Ctrl+1", "Alt+PageDown" })
+	foreach (text : (String[]) { "Alt+Space", "Ctrl+Alt+Shift+F12", "Win+Shift+Z", "Ctrl+1", "Alt+PageDown", "Caps+Z", "Caps+Ctrl+Shift+Left" })
 	{
-		test::eq(keys::parse(text)!!.text(), text);
+		Shortcut one = keys::parse(text)!!;
+		test::eq(one.text(), text);
+		test::eq(keys::unpack(one.pack()).text(), text);
 	}
 	test::eq(keys::parse(" shift + ctrl + a ")!!.text(), "Ctrl+Shift+A");
-	foreach (bad : (String[]) { "", "Space", "Shift+A", "Alt", "Alt+", "Alt+A+B", "Alt+F25", "Alt+F", "Alt+Fx", "Alt+é", "+" })
+	foreach (bad : (String[]) { "", "Space", "Shift+A", "Alt", "Alt+", "Alt+A+B", "Alt+F25", "Alt+F", "Alt+Fx", "Alt+é", "+", "Caps", "Caps+Shift" })
 	{
 		if (bad == "Alt+F") continue; // The letter
 		assert(!@ok(keys::parse(bad)), "%s", bad);

@@ -2,7 +2,7 @@
 // on_... get what the user does. Nothing here waits.
 module sextant::app;
 import sextant::edit, sextant::files, sextant::look, sextant::match, sextant::picks, sextant::render, sextant::settings;
-import sextant::shell, sextant::ui, sextant::win, std::collections::list, std::math, std::sort;
+import sextant::keys, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::collections::list, std::math, std::sort;
 
 const float WIDTH = 680;
 const float HEADER = 56;
@@ -27,7 +27,13 @@ struct State
 	win::Window window;
 	Settings settings;
 	Picks picks;
-	bool has_picked; // Something has to be saved
+	bool has_picked; // Something has to be saved when the window closes
+	Shortcuts shortcuts;
+	bool must_save;  // The shortcuts, at once
+	bool takes_keys; // Tests leave the keyboard alone
+	int bound;       // Shortcuts that Windows was told about
+	sz started;      // The last one that started an app
+	double started_at;
 	win::Look look;
 
 	bool is_open;    // Or it is on its way out, or hidden
@@ -46,6 +52,9 @@ struct State
 	sz current;
 	Spring scroll;
 	String trouble;  // Shown in the footer. Owned
+	View view;
+	Spring slide;    // How far the list is from its place, after the view has changed
+	Recording recording;
 
 	Parts parts;
 	ulong hovered;
@@ -89,7 +98,8 @@ fn void stop()
 	app.parts.all.free();
 	app.picks.free();
 	app.query.free();
-	files::set_text(&app.trouble, "");
+	app.shortcuts.free();
+	foreach (text : (String*[]) { &app.trouble, &app.recording.app, &app.recording.name, &app.recording.problem }) files::set_text(text, "");
 	app = {};
 }
 
@@ -118,6 +128,9 @@ fn void open()
 	app.time = 0;
 	app.query.init("");
 	app.is_moved = false;
+	app.view = SEARCH;
+	app.slide.set(0);
+	app.recording.shown = 0;
 	app.pressed = app.hovered = 0;
 	app.lights = {};
 	read_apps();
@@ -126,6 +139,7 @@ fn void open()
 
 fn void close()
 {
+	end_recording();
 	app.is_open = false;
 	app.is_dirty = true;
 	if (!app.look.is_animated) app.shown = 0;
@@ -239,6 +253,10 @@ fn void search()
 				if (found.score == 0) continue;
 				found.score += app.picks.bonus(small, one.id);
 			}
+			else if (app.view == SHORTCUTS)
+			{
+				found.picked = app.shortcuts.of_app(one.id) ? 1 : 0; // Those that have one come first
+			}
 			else
 			{
 				found.picked = app.picks.last_of(one.id); // What was used last comes first
@@ -247,7 +265,7 @@ fn void search()
 		}
 	};
 	sort::quicksort(app.found.array_view(), &compare_found);
-	while (app.found.len() > MOST) (void)app.found.pop();
+	while (app.view == SEARCH && app.found.len() > MOST) (void)app.found.pop();
 }
 
 fn int compare_found(Found a, Found b) // The list of apps is in the order of the names, so its place decides at last
@@ -289,6 +307,11 @@ fn void scroll_to(float target)
 
 fn void run(sz row)
 {
+	if (app.view == SHORTCUTS)
+	{
+		record(row);
+		return;
+	}
 	if (row >= app.found.len()) return;
 	App* one = app.apps.get_ref(app.found[row].app);
 	app.picks.add(app.query.str(), one.id);
@@ -308,12 +331,17 @@ fn void act(Part* part, bool by_mouse) // For the mouse and for screen readers
 	{
 		case RESULT: run((sz)part.value);
 		case OPEN: run(app.current);
+		case SHORTCUTS: show_view(SHORTCUTS);
+		case BACK: show_view(SEARCH);
+		case REMOVE: remove_shortcut();
+		case CANCEL: end_recording();
 		default: break;
 	}
 }
 
 fn ulong focus() // What the keyboard is at. The field keeps the keys, but the chosen row is what matters
 {
+	if (app.recording.is_on) return ui::id_of(RECORDING);
 	if (app.is_moved && app.found.len() > 0) return ui::id_of(RESULT, app.current);
 	return ui::id_of(FIELD);
 }
@@ -369,10 +397,14 @@ fn void on_mouse_leave()
 	app.is_dirty = true;
 }
 
-fn void on_wheel(float lines) => scroll_to(app.scroll.target - lines * 3 * (ROW + GAP));
+fn void on_wheel(float lines)
+{
+	if (!app.recording.is_on) scroll_to(app.scroll.target - lines * 3 * (ROW + GAP));
+}
 
 fn void on_text(String text)
 {
+	if (app.recording.is_on) return;
 	app.query.insert(text, true);
 	on_typed();
 }
@@ -386,11 +418,21 @@ fn void on_typed()
 fn bool on_key(win::Key key, bool control, bool shift)
 {
 	app.is_dirty = true;
+	if (app.recording.is_on)
+	{
+		if (key == ESCAPE) end_recording();
+		if ((key == DELETE || key == BACKSPACE) && app.shortcuts.of_app(app.recording.app)) remove_shortcut();
+		return true;
+	}
 	sz row = app.current;
 	switch (key)
 	{
 		case ESCAPE:
-			close();
+			if (app.view == SHORTCUTS) { show_view(SEARCH); } else { close(); }
+			return true;
+		case LETTER_K:
+			if (!control) return false;
+			show_view(app.view == SEARCH ? View.SHORTCUTS : View.SEARCH);
 			return true;
 		case ENTER:
 			run(row);

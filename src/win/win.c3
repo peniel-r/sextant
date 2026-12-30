@@ -220,6 +220,8 @@ fn bool take_shortcut(Window window, int id, Shortcut shortcut) // False if anot
 	return register_hotkey(window, id, modifiers | ONCE, shortcut.key) != 0;
 }
 
+fn void leave_shortcut(Window window, int id) => unregister_hotkey(window, id);
+
 // ---- The clipboard
 
 const uint UNICODE_TEXT @private = 13;

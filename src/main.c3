@@ -1,6 +1,6 @@
 // The window and its messages. It draws only when something has changed, and otherwise sleeps until Windows wakes it.
 module sextant;
-import sextant::accessible, sextant::app, sextant::files, sextant::look, sextant::render, sextant::settings, sextant::shell;
+import sextant::accessible, sextant::app, sextant::files, sextant::keys, sextant::look, sextant::render, sextant::settings, sextant::shell;
 import sextant::win, std::os::win32, std::io, std::math, std::sort;
 
 const int OPEN_SHORTCUT = 1;
@@ -19,6 +19,7 @@ struct Main
 	bool is_apart;     // --data: with settings of its own, next to an installed one
 	bool is_quiet;     // --quiet: does not take the focus, and stays when it loses it. For tests
 	bool is_bench;
+	bool takes_keys;   // --keys: with --data, shortcuts work all the same
 }
 
 Main main_window;
@@ -38,6 +39,7 @@ fn int main(String[] arguments) @winmain
 			case "--type": if (has_more) typed = arguments[++i];
 			case "--show": is_shown = true;
 			case "--quiet": m.is_quiet = true;
+			case "--keys": m.takes_keys = true;
 			case "--bench": m.is_bench = m.is_quiet = true;
 		}
 	}
@@ -51,12 +53,15 @@ fn int main(String[] arguments) @winmain
 		win::say("Sextant could not open its window.");
 		return 1;
 	}
+	app::app.takes_keys = !m.is_apart || m.takes_keys;
 	if (!m.is_apart) set_up();
+	set_up_shortcuts();
 	app::read_apps();
 	if (is_shown) show();
 	if (typed.len > 0) app::on_text(typed);
 	int code = m.is_bench ? bench() : run();
 	if (!m.is_apart) win::hide_tray(m.window);
+	win::stop_watching();
 	save();
 	app::stop();
 	render::close();
@@ -69,7 +74,7 @@ fn void set_up() // What only one of them can have
 	Main* m = &main_window;
 	m.tray_was_made = win::tray_was_made();
 	win::show_tray(m.window);
-	if (win::take_shortcut(m.window, OPEN_SHORTCUT, app::app.settings.open)) return;
+	if (app::app.settings.open.caps || win::take_shortcut(m.window, OPEN_SHORTCUT, app::app.settings.open)) return;
 	@pool()
 	{
 		String text = string::tformat(`%s belongs to another app. Close that app and start Sextant again, or change "open" in %s\settings.json`,
@@ -78,12 +83,22 @@ fn void set_up() // What only one of them can have
 	};
 }
 
+fn void set_up_shortcuts()
+{
+	sz missing = app::bind_shortcuts();
+	if (missing == 0) return;
+	const String ONE = "The shortcut of one app cannot be used, because something else has it. Ctrl+K in Sextant shows them.";
+	const String MANY = "The shortcuts of some apps cannot be used, because something else has them. Ctrl+K in Sextant shows them.";
+	win::notify(main_window.window, missing == 1 ? ONE : MANY);
+}
+
 fn void read_settings() => @pool()
 {
 	Main* m = &main_window;
 	if (m.folder.len == 0) m.folder = string::format(mem, `%s\Sextant`, win::app_data());
 	app::app.settings.read(files::read(string::tformat(`%s\settings.json`, m.folder)));
 	app::app.picks.read(files::read(string::tformat(`%s\picks.jsonl`, m.folder)));
+	app::app.shortcuts.read(files::read(string::tformat(`%s\shortcuts.jsonl`, m.folder)));
 }
 
 fn void save() => @pool()
@@ -92,6 +107,11 @@ fn void save() => @pool()
 	win::make_folder(m.folder);
 	String path = string::tformat(`%s\settings.json`, m.folder);
 	if (!file::exists(path)) (void)files::replace(path, app::app.settings.write()); // So that it can be changed
+	if (app::app.must_save)
+	{
+		app::app.must_save = false;
+		if (catch files::replace(string::tformat(`%s\shortcuts.jsonl`, m.folder), app::app.shortcuts.write())) app::report("The shortcut works, but could not be saved");
+	}
 	if (!app::app.has_picked) return;
 	app::app.has_picked = false;
 	(void)files::replace(string::tformat(`%s\picks.jsonl`, m.folder), app::app.picks.write());
@@ -149,6 +169,11 @@ fn void show()
 	win::show(m.window, !m.is_quiet);
 }
 
+fn void toggle()
+{
+	if (app::app.is_open) { app::close(); } else { show(); }
+}
+
 fn void draw()
 {
 	if (!main_window.is_drawn) return;
@@ -175,6 +200,7 @@ fn int run()
 		{
 			if (!message) return 0;
 		}
+		if (app::app.must_save) save();
 		if (m.is_visible && (app::app.is_dirty || app::app.is_moving))
 		{
 			draw();
@@ -206,7 +232,17 @@ fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM
 	switch (message)
 	{
 		case win::WM_HOTKEY:
-			if (app::app.is_open) { app::close(); } else { show(); }
+			if (w == OPEN_SHORTCUT) { toggle(); } else { app::on_shortcut((sz)w - app::FIRST_ID); }
+			return 0;
+		case win::WM_SHORTCUT:
+			Shortcut keys = keys::unpack((uint)w);
+			if (keys.is_same(app::app.settings.open)) { toggle(); } else { app::on_caps_shortcut(keys); }
+			return 0;
+		case win::WM_RECORDED:
+			app::on_recorded(keys::unpack((uint)w));
+			return 0;
+		case win::WM_LOCK:
+			win::tap((ushort)keys::CAPS);
 			return 0;
 		case win::WM_OPEN:
 			if (!app::app.is_open) show();

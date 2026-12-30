@@ -3,10 +3,11 @@
 A small launcher for Windows 11. Press Alt+Space, type a few letters, press Enter.
 
 - **Finds apps** from the Start menu and the Store, also by initials (`vsc`) or without accents, and learns what you pick for which letters.
+- **Shortcuts for apps**, also with CapsLock held down. They bring the app to the front, or start it.
 - **Small.** One program that needs nothing else, stays far below 50 MB, and does nothing while you don't use it.
 - **Private.** No account, no telemetry, no network access.
 
-Shortcuts for apps, files, the clipboard and snippets are [planned](PLAN.md).
+Files, the clipboard and snippets are [planned](PLAN.md).
 
 ## Keys
 
@@ -15,7 +16,10 @@ Shortcuts for apps, files, the clipboard and snippets are [planned](PLAN.md).
 | Alt+Space | Open, close |
 | Up, Down, Page Up, Page Down | Choose |
 | Enter | Start the chosen app |
-| Esc | Close |
+| Ctrl+K | Shortcuts of apps. Enter records one for the chosen app |
+| Esc | Back, close |
+
+CapsLock pressed alone works as always. Windows shows Sextant every key while a shortcut with CapsLock is set or one is being recorded, and only then. No key is kept.
 
 If another app has Alt+Space, close that app, or change `open` in `%APPDATA%\Sextant\settings.json`, for example to `"Ctrl+Space"`. Then start Sextant again. A right click on its icon next to the clock has "Start with Windows" and "Exit".
 

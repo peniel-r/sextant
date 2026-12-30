@@ -9,6 +9,7 @@ struct Shortcut
 	bool control;
 	bool shift;
 	bool windows;
+	bool caps; // CapsLock held down. Windows has no such shortcuts, so a hook has to find them
 	uint key; // Its number in Windows. 0: none
 }
 
@@ -44,7 +45,7 @@ fn bool is_same(String a, String b) @private => @pool()
 	return a.to_lower_tcopy() == b.to_lower_tcopy();
 }
 
-fn Shortcut? parse(String text) => @pool() // With at least one of Alt, Ctrl and Win, or it would take a key from every app
+fn Shortcut? parse(String text) => @pool() // With at least one of Alt, Ctrl, Win and Caps, or it would take a key from every app
 {
 	Shortcut shortcut;
 	foreach (part : text.tsplit("+"))
@@ -56,6 +57,7 @@ fn Shortcut? parse(String text) => @pool() // With at least one of Alt, Ctrl and
 			case is_same(part, "ctrl"): shortcut.control = true;
 			case is_same(part, "shift"): shortcut.shift = true;
 			case is_same(part, "win"): shortcut.windows = true;
+			case is_same(part, "caps"): shortcut.caps = true;
 			default:
 				if (shortcut.key != 0) return NO_SHORTCUT~;
 				uint? key = key_named(part);
@@ -63,14 +65,38 @@ fn Shortcut? parse(String text) => @pool() // With at least one of Alt, Ctrl and
 				shortcut.key = key;
 		}
 	}
-	if (shortcut.key == 0 || !(shortcut.alt || shortcut.control || shortcut.windows)) return NO_SHORTCUT~;
+	if (!shortcut.is_usable()) return NO_SHORTCUT~;
 	return shortcut;
+}
+
+fn bool Shortcut.is_usable(&self) => has_name(self.key) && (self.alt || self.control || self.windows || self.caps);
+
+fn bool has_name(uint key) @private // Other keys are at other places on other keyboards
+{
+	if ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') || (key >= 0x70 && key <= 0x87)) return true;
+	foreach (named : NAMED) if (named.key == key) return true;
+	return false;
+}
+
+fn bool Shortcut.is_same(&self, Shortcut other) => self.pack() == other.pack();
+
+fn uint Shortcut.pack(&self) // For a message of Windows
+{
+	return (self.key & 0xFF) | (self.alt ? 0x100 : 0) | (self.control ? 0x200 : 0) | (self.shift ? 0x400 : 0)
+		| (self.windows ? 0x800 : 0) | (self.caps ? 0x1000 : 0);
+}
+
+fn Shortcut unpack(uint packed)
+{
+	return { .alt = packed & 0x100 != 0, .control = packed & 0x200 != 0, .shift = packed & 0x400 != 0, .windows = packed & 0x800 != 0,
+	         .caps = packed & 0x1000 != 0, .key = packed & 0xFF };
 }
 
 fn String Shortcut.text(&self) // Temporary
 {
 	DString out;
 	out.tinit();
+	if (self.caps) out.append_string("Caps+");
 	if (self.windows) out.append_string("Win+");
 	if (self.control) out.append_string("Ctrl+");
 	if (self.alt) out.append_string("Alt+");

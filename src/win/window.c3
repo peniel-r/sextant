@@ -15,6 +15,9 @@ const uint WM_TRAY = 0x8001;  // Our own from here on
 const uint WM_OPEN = 0x8002;
 const uint WM_APPS = 0x8003;  // The apps were read. l: List{App}*
 const uint WM_ICONS = 0x8004; // l: List{Icon}*
+const uint WM_SHORTCUT = 0x8005; // One with CapsLock was pressed. w: Shortcut.pack()
+const uint WM_RECORDED = 0x8006; // The same, while recording
+const uint WM_LOCK = 0x8007;     // CapsLock was pressed alone
 
 constset Key : int
 {
@@ -36,6 +39,7 @@ constset Key : int
 	DELETE = 0x2E,
 	LETTER_A = 'A',
 	LETTER_C = 'C',
+	LETTER_K = 'K',
 	LETTER_V = 'V',
 	LETTER_X = 'X',
 	LETTER_Z = 'Z',

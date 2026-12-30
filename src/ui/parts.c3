@@ -9,6 +9,7 @@ enum Action
 {
 	NOTHING, // Only takes the click away from what is below
 	FIELD, RESULT, OPEN,
+	SHORTCUTS, BACK, RECORDING, REMOVE, CANCEL,
 }
 
 struct Part

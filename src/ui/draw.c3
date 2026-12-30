@@ -1,6 +1,6 @@
 // One frame: frost header with the field, a list on pastel, and a frost footer (M1).
 module sextant::app;
-import sextant::edit, sextant::look, sextant::render, sextant::shell, sextant::ui, sextant::win, std::math;
+import sextant::edit, sextant::look, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::math;
 
 const Style QUERY_STYLE = { .size = 16 };
 
@@ -15,14 +15,23 @@ fn void? frame()
 	fade(&app.shown, app.is_open, app.is_open ? 0.120f : 0.080f);
 	step_lights();
 	tick(&app.scroll);
+	tick(&app.slide);
+	fade(&app.recording.shown, app.recording.is_on, app.recording.is_on ? 0.120f : 0.080f);
 
 	Box all = { 0, 0, WIDTH, HEIGHT };
 	render::begin(0);
 	bool is_fading = app.shown < 1;
 	if (is_fading) render::layer(all, app.shown);
+	render::fill({ 0, 0, WIDTH, HEADER }, frost()); // Not below the veil, or the windows behind would show
+	render::fill({ 0, HEADER, WIDTH, LIST }, app.look.palette.pastel);
+	render::fill({ 0, HEADER + LIST, WIDTH, FOOTER }, frost());
+	float veil = 1 - 0.6f * app.recording.shown; // What cannot be used now is at 40% (M6)
+	if (veil < 1) render::layer(all, veil);
 	draw_header({ 0, 0, WIDTH, HEADER });
 	draw_list({ 0, HEADER, WIDTH, LIST });
 	draw_footer({ 0, HEADER + LIST, WIDTH, FOOTER });
+	if (veil < 1) render::unlayer();
+	draw_recording(all);
 	render::outline(all, app.look.palette.hairline, 8, hair());
 	if (is_fading) render::unlayer();
 	render::end()!;
@@ -37,7 +46,6 @@ fn uint frost() // Over the acrylic of Windows, or alone
 
 fn void draw_header(Box box)
 {
-	render::fill(box, frost());
 	draw_query({ box.x + 10, box.y + 10, box.width - 20, 36 });
 	render::fill({ box.x, box.bottom() - hair(), box.width, hair() }, app.look.palette.hairline);
 }
@@ -53,7 +61,7 @@ fn void draw_query(Box box) // A well (M3)
 	Box inner = { box.x + 36, box.y + 2, box.width - 46, box.height - 4 };
 	app.query_box = inner;
 	String text = app.query.str();
-	if (text.len == 0) render::text("Search apps", inner, p.muted, QUERY_STYLE);
+	if (text.len == 0) render::text(app.view == SHORTCUTS ? "Which app should get a shortcut?" : "Search apps", inner, p.muted, QUERY_STYLE);
 	const float ANY = 100000;
 	Caret caret = render::caret_at(text, QUERY_STYLE, ANY, edit::units_before(text, app.query.caret));
 	float* scroll = &app.query_scroll;
@@ -72,7 +80,6 @@ fn void draw_query(Box box) // A well (M3)
 fn void draw_list(Box box)
 {
 	Palette* p = &app.look.palette;
-	render::fill(box, p.pastel);
 	if (app.found.len() == 0)
 	{
 		String text = !app.has_apps ? "Reading the apps…" : app.query.str().trim().len > 0 ? "Nothing found" : "No apps found";
@@ -81,17 +88,20 @@ fn void draw_list(Box box)
 		return;
 	}
 	Box inside = { box.x, box.y + 6, box.width, box.height - 10 };
+	bool is_sliding = app.slide.value != 0;
+	if (is_sliding) render::layer(inside, 1 - math::abs(app.slide.value) / VIEW_WAY);
 	render::clip(inside);
 	app.clip = inside;
 	sz first = math::max((sz)0, (sz)(app.scroll.value / (ROW + GAP)));
 	for (sz i = first; i < app.found.len(); i++)
 	{
-		Box row = { 6, inside.y + (float)i * (ROW + GAP) - app.scroll.value, box.width - 12, ROW };
+		Box row = { 6 + app.slide.value, inside.y + (float)i * (ROW + GAP) - app.scroll.value, box.width - 12, ROW };
 		if (row.y > inside.bottom()) break;
 		draw_row(row, i);
 	}
 	app.clip = {};
 	render::unclip();
+	if (is_sliding) render::unlayer();
 }
 
 fn void draw_row(Box box, sz i)
@@ -103,24 +113,47 @@ fn void draw_row(Box box, sz i)
 	plate(id, box, 6, ROW, is_current);
 	if (one.picture) render::draw_picture(one.picture, { box.x + 8, box.y + 8, ICON, ICON });
 	uint muted = is_current ? p.on_accent : p.muted;
-	render::text(one.name, { box.x + 52, box.y, box.width - 130, box.height }, is_current ? p.on_accent : p.text, { .size = 14 });
-	float width = render::text_size("App").x;
-	render::text("App", { box.right() - 12 - width, box.y, width + 2, box.height }, muted);
+	float right = box.right() - 12;
+	if (app.view == SEARCH) right = detail("App", right, box, muted) - 16;
+	@pool()
+	{
+		Binding* binding = app.shortcuts.of_app(one.id);
+		if (binding) right = detail(binding.keys.text(), right, box, is_current ? p.on_accent : p.text) - 16;
+	};
+	float x = box.x + 52;
+	render::text(one.name, { x, box.y, right - x, box.height }, is_current ? p.on_accent : p.text, { .size = 14 });
+}
+
+fn float detail(String text, float right, Box row, uint color) // At the end of a row. Returns where it begins
+{
+	float width = math::ceil(render::text_size(text).x);
+	render::text(text, { right - width, row.y, width + 2, row.height }, color);
+	return right - width;
 }
 
 fn void draw_footer(Box box)
 {
 	Palette* p = &app.look.palette;
-	render::fill(box, frost());
 	render::fill({ box.x, box.y, box.width, hair() }, p.hairline);
-	if (app.trouble.len > 0)
-	{
-		message({ box.x + 6, box.y + 6, box.width - 120, box.height - 12 }, app.trouble, p.negative);
-	}
-	if (app.found.len() == 0) return;
-	Box button = { box.right() - 104, box.y + 6, 98, 28 };
-	ulong id = add_part({ .action = OPEN, .role = BUTTON, .box = button }, "Open");
-	plate(id, button, 6, TOOL, false);
-	render::text("Open", { button.x + 10, button.y, 40, button.height }, p.text);
-	render::text("Enter", { button.right() - 44, button.y, 40, button.height }, p.muted, { .size = 12 });
+	bool is_search = app.view == SEARCH;
+	float x = footer_button(is_search ? Action.SHORTCUTS : Action.BACK, box.x + 6, false, box, is_search ? "Shortcuts" : "Back", is_search ? "Ctrl+K" : "Esc");
+	float right = box.right() - 6;
+	if (app.found.len() > 0) right = footer_button(OPEN, right, true, box, is_search ? "Open" : "Record", "Enter");
+	if (app.trouble.len > 0) message({ x + 8, box.y + 6, right - x - 16, box.height - 12 }, app.trouble, p.negative);
+}
+
+// With its key next to it. Returns where the free room begins
+fn float footer_button(Action action, float x, bool is_right, Box footer, String text, String key)
+{
+	Palette* p = &app.look.palette;
+	const Style SMALL = { .size = 12 };
+	float wide = math::ceil(render::text_size(text).x);
+	float key_wide = math::ceil(render::text_size(key, SMALL).x);
+	float width = wide + key_wide + 28;
+	Box box = { is_right ? x - width : x, footer.y + 6, width, 28 };
+	ulong id = add_part({ .action = action, .role = BUTTON, .box = box, .takes_focus = true }, text);
+	plate(id, box, 6, TOOL, false);
+	render::text(text, { box.x + 8, box.y, wide + 2, box.height }, p.text);
+	render::text(key, { box.right() - 8 - key_wide, box.y, key_wide + 2, box.height }, p.muted, SMALL);
+	return is_right ? box.x : box.right();
 }

@@ -36,7 +36,7 @@ fn ulong add_part(Part part, String name)
 	return part.id;
 }
 
-enum Plate { ROW, TOOL }
+enum Plate { ROW, TOOL, BUTTON }
 
 fn Light light_of(ulong id)
 {
@@ -73,7 +73,9 @@ fn void plate(ulong id, Box box, float radius, Plate kind, bool is_on)
 	if (p.is_contrast) // Frames and the colors of Windows instead of shades (W1)
 	{
 		if (is_on) render::fill(box, p.accent, radius);
-		if (light.hover > 0 || light.press > 0) render::outline(box, is_on ? p.text : p.accent, radius, 2);
+		bool is_lit = light.hover > 0 || light.press > 0;
+		if (is_lit) render::outline(box, is_on ? p.text : p.accent, radius, 2);
+		if (!is_lit && kind == BUTTON) render::outline(box, p.text, radius, hair());
 		return;
 	}
 	if (is_on)
@@ -86,6 +88,11 @@ fn void plate(ulong id, Box box, float radius, Plate kind, bool is_on)
 		return;
 	}
 	float dark = p.is_dark ? 1 : 0;
+	if (kind == BUTTON)
+	{
+		render::fill(box, look::with_opacity(p.ink, 0.035f + 0.035f * dark), radius);
+		render::outline(box, look::with_opacity(p.ink, 0.085f + 0.035f * dark), radius, hair());
+	}
 	render::fill(box, look::with_opacity(p.ink, (0.075f + 0.025f * dark) * light.hover), radius);
 	render::outline(box, look::with_opacity(p.ink, (0.28f + 0.06f * dark) * light.hover), radius, hair());
 	render::fill(box, look::with_opacity(p.ink, (0.055f + 0.005f * dark) * light.press), radius);
