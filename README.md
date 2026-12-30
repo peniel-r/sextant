@@ -3,7 +3,7 @@
 A small launcher for Windows 11. Press Alt+Space, type a few letters, press Enter.
 
 - **Finds apps** from the Start menu and the Store, also by initials (`vsc`) or without accents, and learns what you pick for which letters.
-- **Finds files and folders** by the words in their names, as far as Windows Search has them in its index. Drag one into another app to copy it there.
+- **Finds files and folders** by the words in their names, as far as Windows Search has them in its index. If [Everything](https://www.voidtools.com) is running, Sextant asks it instead, and finds files on all drives. Drag one into another app to copy it there.
 - **Shortcuts for apps**, also with CapsLock held down. They bring the app to the front, or start it.
 - **Keeps what you copy**: texts, images and files, for 90 days or up to 1 GB, with a preview. Enter pastes one into the app you were in.
 - **Snippets**: texts that you need again and again, found by name or keyword.
@@ -53,7 +53,7 @@ They are saved in `%APPDATA%\Sextant\settings.json`. Exit Sextant before you cha
 
 ## Good to know
 
-A file is missing? Windows may not have its folder in the index: Settings, Privacy & security, Searching Windows.
+A file is missing? Windows may not have its folder in the index: Settings, Privacy & security, Searching Windows. Or install Everything (1.4.1 or newer) and let it run; there is nothing to set up in Sextant.
 
 If another app has Alt+Space, close that app and start Sextant again, or choose another shortcut in the settings.
 

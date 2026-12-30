@@ -28,7 +28,9 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
 8. [x] **Finish.** Contrast theme, keyboard only, animation off, 100 to 200% scaling, README, and a zip from `release`.
    Every view in light, dark, contrast, with a yellow and a gray accent, without animation and transparency, and at 100, 150 and 200%, with `--look`. Everything with simulated keys only, and pressing the shortcut three times while it opens. Not tried yet: switching the real settings of Windows while it runs, a second screen with another scaling, and a screen reader read aloud.
 9. [x] **Settings.** Asked for after step 8: a view of their own, from the menu of the tray icon, with Ctrl+, and by name. Changes count at once, without starting again.
-10. [ ] **Later: Everything.** If it is running, ask it instead of Windows Search. Nothing is bundled or installed.
+10. [x] **Everything.** If it is running, it is asked instead of Windows Search. Nothing is bundled or installed.
+    Tried with a program that answers as its SDK says, also with wrong, late and no answers. And with the real one, 1.4.1.1032, in three folders. Not tried yet: the alpha of 1.5, and whole drives.
+    Found on the way and fixed: next to another program that reads the clipboard, some copies were missed. And if fewer files arrived than were shown, Sextant could end or choose another file.
 
 ## Budgets that `check` enforces
 
@@ -37,7 +39,7 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
 
 ## Good to know
 
-- Until step 10, files that Windows doesn't index won't be found. My test found no "render" file in `D:\repo`, though Almanac has one. You can add folders in Windows' search settings.
+- Without Everything, files that Windows doesn't index won't be found. My test found no "render" file in `D:\repo`, though Almanac has one. You can add folders in Windows' search settings.
 - Flow Launcher also uses Alt+Space, so close it or choose another shortcut before step 3.
 
 ## Confirmed

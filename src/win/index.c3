@@ -1,5 +1,5 @@
-// Asks Windows Search for files, over OLE DB. A thread does it and ends afterwards; the answer goes to the window, which
-// owns it from then on. Whoever finds files in another way, such as Everything, only has to send the same Answer.
+// Finds files: with Everything if it is running, otherwise with Windows Search, over OLE DB. A thread does it and ends
+// afterwards; the answer goes to the window, which owns it from then on.
 module sextant::index;
 import sextant::files, sextant::query, sextant::shell, sextant::win, std::os::win32, std::collections::list, std::thread;
 
@@ -52,8 +52,11 @@ fn int ask_on_thread(void* data) @private
 	defer shell::co_uninitialize();
 	@pool_init(mem, shell::THREAD_POOL)
 	{
-		String sql = query::sql(job.answer.text);
-		job.answer.has_failed = sql.len == 0 || !ask(sql, job.answer);
+		if (!ask_everything(job.answer))
+		{
+			String sql = query::sql(job.answer.text);
+			job.answer.has_failed = sql.len == 0 || !ask(sql, job.answer);
+		}
 		keep_best(job.answer);
 	};
 	if (!win32::postMessageW(job.window, win::WM_FILES, 0, (Win32_LPARAM)(uptr)job.answer)) free_answer(job.answer);

@@ -1,4 +1,4 @@
-// What was typed: which kinds of results are wanted, and how to ask Windows Search for files. Also how a path is shown.
+// What was typed: which kinds of results are wanted, and how to ask Windows Search or Everything for files. Also how a path is shown.
 // Knows nothing of windows.
 module sextant::query;
 
@@ -25,43 +25,66 @@ fn Query read(String typed, String files_alias) => @pool() // "f notes" wants on
 
 fn bool is_letter(char c) @private => c >= 0x80 || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 
-// Temporary. Empty if there is too little to ask for: a single letter takes Windows ten times as long as a word.
-// Everything but letters and digits only separates words, so nothing typed can change the meaning of the question
-fn String sql(String text)
+// A part of the text, and the text gets shorter. Everything but letters and digits only separates words, so nothing typed
+// can change the meaning of a question
+fn String next_word(String* text) @private // Empty: there is none
 {
-	DString out;
-	out.tinit();
-	out.appendf("SELECT TOP %d System.ItemUrl, System.ItemType FROM SystemIndex WHERE SCOPE='file:' AND System.ItemType <> '.lnk'", MOST_ASKED);
-	int words;
+	while (text.len > 0 && !is_letter((*text)[0])) *text = (*text)[1..];
+	sz length;
+	while (length < text.len && is_letter((*text)[length])) length++;
+	String word = (*text)[:length];
+	*text = (*text)[length..];
+	if (word.len <= LONGEST) return word;
+	sz end = LONGEST;
+	while (end > 0 && (word[end] & 0xC0) == 0x80) end--;
+	return word[:end];
+}
+
+fn String[] words(String text) @private // Temporary. None if there is too little to ask for: a single letter takes Windows ten times as long as a word
+{
+	String[] all = mem::talloc_array(String, MOST_WORDS);
+	sz count;
 	bool has_long;
-	sz i;
-	while (i < text.len && words < MOST_WORDS)
+	while (count < MOST_WORDS)
 	{
-		if (!is_letter(text[i]))
-		{
-			i++;
-			continue;
-		}
-		sz from = i;
-		while (i < text.len && is_letter(text[i])) i++;
-		String word = text[from:i - from];
-		if (word.len > LONGEST)
-		{
-			sz end = LONGEST;
-			while (end > 0 && (word[end] & 0xC0) == 0x80) end--;
-			word = word[:end];
-		}
+		String word = next_word(&text);
+		if (word.len == 0) break;
 		bool is_digit = word[0] >= '0' && word[0] <= '9';
 		if (word.len == 1 && !is_digit) continue;
 		if (word.len > 1) has_long = true;
-		words++;
-		out.appendf(` AND CONTAINS(System.FileName,'"%s*"')`, word);
+		all[count++] = word;
 	}
-	if (!has_long) return "";
+	return has_long ? all[:count] : {};
+}
+
+fn String sql(String text) // For Windows Search. Temporary. Empty if there is too little to ask for
+{
+	String[] all = words(text);
+	if (all.len == 0) return "";
+	DString out;
+	out.tinit();
+	out.appendf("SELECT TOP %d System.ItemUrl, System.ItemType FROM SystemIndex WHERE SCOPE='file:' AND System.ItemType <> '.lnk'", MOST_ASKED);
+	foreach (word : all) out.appendf(` AND CONTAINS(System.FileName,'"%s*"')`, word);
 	out.append_string(" ORDER BY System.DateModified DESC");
 	return out.str_view();
 }
 
+// For Everything, which knows whole drives. The newest files there are those that programs write all day, so they are only
+// asked for on their own. Temporary. Empty if there is too little to ask for
+fn String everything(String text, bool is_buried)
+{
+	String[] all = words(text);
+	if (all.len == 0) return "";
+	DString out;
+	out.tinit();
+	foreach (word : all) out.appendf(`"%s" `, word);
+	out.append_string(`!ext:lnk !"\$recycle.bin\" `);
+	out.append_string(is_buried ? "<" : "!<");
+	foreach (i, name : BURIED) out.appendf(`%s"\%s\"`, i > 0 ? "|" : "", name);
+	foreach (name : BURIED_ON_DRIVE) out.appendf(`|":\%s\"`, name);
+	out.append_string(">");
+	return out.str_view();
+}
 fn String path_of_url(String url) // Temporary. Windows writes file:C:/a b.txt, without any encoding. Empty if it is no file
 {
 	if (!url.starts_with("file:")) return "";
@@ -70,15 +93,17 @@ fn String path_of_url(String url) // Temporary. Windows writes file:C:/a b.txt, 
 	return path;
 }
 
-const String[*] BURIED @private = { "node_modules", "vendor", "build", "dist", "target", "obj", "cmakefiles", "__pycache__", "site-packages", "venv", ".venv", ".git", ".cache" };
+const String[*] BURIED @private = { "node_modules", "vendor", "build", "dist", "target", "obj", "cmakefiles", "__pycache__", "site-packages", "venv", ".venv", ".git", ".cache", "appdata" };
+const String[*] BURIED_ON_DRIVE @private = { "windows", "windows.old", "programdata", "program files", "program files (x86)" }; // Only at its top
 
 fn bool is_buried(String path) => @pool() // In a folder that programs fill, not people. Such files come last
 {
 	String[] parts = path.to_lower_tcopy().tsplit("\\");
 	foreach (part : parts[:parts.len - 1]) foreach (name : BURIED) if (part == name) return true;
+	if (parts.len < 3 || !parts[0].ends_with(":")) return false;
+	foreach (name : BURIED_ON_DRIVE) if (parts[1] == name) return true;
 	return false;
 }
-
 fn String name_of(String path) // A part of the path
 {
 	for (sz i = path.len; i > 0; i--) if (path[i - 1] == '\\') return i < path.len ? path[i..] : path;
