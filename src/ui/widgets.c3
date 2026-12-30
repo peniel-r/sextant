@@ -69,7 +69,7 @@ fn void step_lights()
 
 fn void plate(ulong id, Box box, float radius, Plate kind, bool is_on)
 {
-	Palette* p = &app.look.palette;
+	Palette* p = kind == BUTTON ? &app.look.solid : &app.look.palette; // Buttons are only in questions
 	Light light = light_of(id);
 	if (p.is_contrast) // Frames and the colors of Windows instead of shades (W1)
 	{
@@ -101,7 +101,7 @@ fn void plate(ulong id, Box box, float radius, Plate kind, bool is_on)
 
 fn void message(Box box, String text, uint color) // Never by color alone: it has an icon and words
 {
-	Palette* p = &app.look.palette;
+	Palette* p = &app.look.solid;
 	add_part({ .role = TEXT, .box = box }, text);
 	if (!p.is_contrast) render::fill(box, look::mix(p.pastel, color, 0.12f), 6);
 	render::outline(box, p.is_contrast ? p.text : look::with_opacity(color, 0.30f), 6, hair());

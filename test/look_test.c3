@@ -68,6 +68,77 @@ fn void everything_can_be_read()
 	}
 }
 
+fn void themes_can_be_read()
+{
+	foreach (i, &theme : look::THEMES)
+	{
+		test::eq(look::theme_named(theme.id), (int)i);
+		foreach (&other : look::THEMES[:i]) assert(other.id != theme.id && other.name != theme.name);
+		foreach (is_dark : (bool[]) { false, true })
+		{
+			Palette p = look::palette_for((int)i, 0xFF3F7E9C, is_dark);
+			foreach (surface : (uint[]) { p.pastel, p.well, p.field, p.frost })
+			{
+				assert(look::contrast(p.text, surface) >= 4.5f && look::contrast(p.muted, surface) >= 4.5f, "%s", theme.id);
+				assert(look::contrast(p.negative, surface) >= 4.5f, "%s", theme.id);
+				assert(surface >> 24 == 0xFF, "%s", theme.id);
+			}
+			assert(look::contrast(p.on_accent, p.accent) >= 4.5f && look::contrast(p.accent, p.pastel) >= 3, "%s", theme.id);
+			bool follows_windows = i == 0 || (theme.dark.base != 0 && theme.light.base != 0);
+			if (follows_windows) assert(p.is_dark == is_dark, "%s", theme.id);
+		}
+	}
+	test::eq(look::theme_named("gone"), -1);
+}
+
+fn void glass_of_theme_and_user()
+{
+	int aurora = look::theme_named("aurora");
+	int nord = look::theme_named("nord");
+	Taste taste = { .transparency = look::THEME_DECIDES };
+	Glass glass = look::glass_for(&taste);
+	assert(glass.backdrop == ACRYLIC && glass.bars == 0.90f && glass.body == 1); // As before there were themes
+	taste.theme = nord;
+	glass = look::glass_for(&taste);
+	assert(glass.backdrop == NONE && glass.bars == 1 && glass.body == 1);
+	taste.backdrop = MICA; // It has to be seen, although the theme is opaque
+	glass = look::glass_for(&taste);
+	assert(glass.backdrop == MICA && glass.bars == 0.90f && glass.body == 1);
+	taste.theme = aurora;
+	taste.backdrop = THEME;
+	glass = look::glass_for(&taste);
+	assert(glass.backdrop == GLASS && glass.bars == 0.88f && glass.body == 0.88f);
+	taste.transparency = 100;
+	glass = look::glass_for(&taste);
+	assert(glass.backdrop == GLASS && glass.bars == 0 && glass.body == 0);
+	taste.transparency = 0;
+	glass = look::glass_for(&taste);
+	assert(glass.backdrop == NONE && glass.bars == 1 && glass.body == 1);
+}
+
+fn void text_for_glass()
+{
+	Palette p = look::palette_for(look::theme_named("light"), 0, false);
+	Taste taste = { .theme = look::theme_named("light"), .backdrop = GLASS, .transparency = 100 };
+	Glass glass = look::glass_for(&taste);
+	Palette light = p.with_text(LIGHT, &glass);
+	assert(light.text == 0xFFFFFFFF && light.is_dark && light.pastel == p.pastel && light.accent == p.accent);
+	Palette dark = light.with_text(DARK, &glass);
+	assert(dark.text == 0xFF1A1A1A && !dark.is_dark);
+	foreach (behind : (uint[]) { 0xFF000000, 0xFF404040 }) assert(look::contrast(light.muted, behind) >= 4.5f);
+	foreach (behind : (uint[]) { 0xFFFFFFFF, 0xFFC0C0C0 }) assert(look::contrast(dark.muted, behind) >= 4.5f);
+	Palette same = p.with_text(THEME, &glass);
+	assert(same.is_same(&p));
+	taste.transparency = 0; // White on light gray would be gone
+	glass = look::glass_for(&taste);
+	same = p.with_text(LIGHT, &glass);
+	assert(same.is_same(&p));
+	p.is_contrast = true;
+	glass.body = 0;
+	same = p.with_text(LIGHT, &glass);
+	assert(same.is_same(&p));
+}
+
 fn void same_palette() // Or every message of Windows about any setting would draw the window again
 {
 	Palette dark = look::palette_create(0xFF3F7E9C, true);

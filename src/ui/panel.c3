@@ -204,7 +204,7 @@ fn void draw_recording(Box area) // A question in the middle, over the veil (M6)
 {
 	Recording* r = &app.recording;
 	if (r.shown == 0) return;
-	Palette* p = &app.look.palette;
+	Palette* p = &app.look.solid;
 	Box box = { area.x + (area.width - 420) / 2, area.y + (area.height - 150) / 2, 420, 150 };
 	bool is_fading = r.shown < 1;
 	if (is_fading) render::layer(area, r.shown);
@@ -240,7 +240,7 @@ fn void draw_recording(Box area) // A question in the middle, over the veil (M6)
 
 fn void button(Action action, Box box, String text, String key, bool is_usable)
 {
-	Palette* p = &app.look.palette;
+	Palette* p = &app.look.solid;
 	ulong id = is_usable ? add_part({ .action = action, .role = BUTTON, .box = box, .takes_focus = true }, text) : 0;
 	plate(id, box, 6, BUTTON, false);
 	render::text(text, { box.x + 12, box.y, box.width - 24, box.height }, p.text);

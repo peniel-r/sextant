@@ -144,14 +144,14 @@ fn void draw_line_field(Field field, Box box, String name, String hint)
 
 fn void draw_well(Box box, bool has_focus)
 {
-	Palette* p = &app.look.palette;
+	Palette* p = &app.look.solid;
 	render::fill(box, p.field, 6);
 	render::outline(box, has_focus ? p.accent : p.is_contrast ? p.text : p.muted, 6, has_focus ? 2 : hair());
 }
 
 fn void draw_content(Box box)
 {
-	Palette* p = &app.look.palette;
+	Palette* p = &app.look.solid;
 	bool has_focus = app.field == CONTENT;
 	add_part({ .action = FIELD, .value = Field.CONTENT.ordinal, .role = FIELD, .box = box, .takes_focus = true }, "Text");
 	draw_well(box, has_focus);

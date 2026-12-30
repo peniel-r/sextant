@@ -45,6 +45,10 @@ Press Ctrl+, in Sextant, type `sextant settings`, or right-click its icon next t
 
 - **Shortcut that opens Sextant**, for example if another app has Alt+Space.
 - **Start with Windows.**
+- **Theme**: 21 of them, those of Brim. "As Windows" follows its light or dark mode and its accent color. Left and Right try one after the other.
+- **Backdrop**, what Windows shows behind the window: blurred (acrylic, or glass without a tint), the colors of the wallpaper (mica), or simply what is there (none).
+- **Transparency**, from 0 to 100%. The higher it is, the more what is behind decides what can be read.
+- **Text**: dark or light where the window is transparent, to suit what is behind it. Without transparency, the theme decides.
 - **How long, and how much, of what you copy is kept.** A shorter time or less space deletes the oldest at once, and "Nothing" deletes all of it.
 - **Expand snippets while typing.** Choose keywords that you never type otherwise, such as `;mail`.
 - **Word for files only**, instead of `f`.

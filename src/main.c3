@@ -132,6 +132,7 @@ fn void read_settings() => @pool()
 	app::app.picks.read(files::read(string::tformat(`%s\picks.jsonl`, m.folder)));
 	app::app.shortcuts.read(files::read(string::tformat(`%s\shortcuts.jsonl`, m.folder)));
 	app::app.snippets.read(files::read(string::tformat(`%s\snippets.jsonl`, m.folder)));
+	app::on_look_changed();
 }
 
 fn void save() => @pool()

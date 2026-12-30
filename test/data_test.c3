@@ -9,7 +9,7 @@ fn int fit(String name, String typed)
 }
 
 module sextant::data_test @test;
-import sextant::match, sextant::picks, sextant::settings, sextant::keys, sextant::files, sextant::shell, std::core::test, std::io;
+import sextant::match, sextant::picks, sextant::settings, sextant::look, sextant::keys, sextant::files, sextant::shell, std::core::test, std::io;
 
 fn void finds_names()
 {
@@ -111,6 +111,24 @@ fn void settings_survive_damage() => @pool()
 	Settings fresh;
 	fresh.read("");
 	test::eq(fresh.open.text(), "Alt+Space");
+}
+
+fn void taste_is_kept() => @pool()
+{
+	Settings s;
+	s.read("{}"); // As it was before there were themes
+	assert(s.taste.theme == 0 && s.taste.backdrop == THEME && s.taste.transparency == look::THEME_DECIDES);
+	s.read(`{"theme":"catppuccin-mocha","backdrop":"mica_alt","text":"light","transparency":35}`);
+	Settings again;
+	again.read(s.write());
+	test::eq(look::THEMES[again.taste.theme].id, "catppuccin-mocha");
+	assert(again.taste.backdrop == MICA_ALT && again.taste.text == LIGHT && again.taste.transparency == 35);
+	foreach (bad : (String[]) { `{"theme":"gone","backdrop":"fog","transparency":101}`, `{"theme":3,"backdrop":null,"transparency":-5}`, `{"transparency":"much","text":"red"}` }) again.read(bad);
+	test::eq(look::THEMES[again.taste.theme].id, "catppuccin-mocha");
+	assert(again.taste.backdrop == MICA_ALT && again.taste.text == LIGHT && again.taste.transparency == 35);
+	s.taste.transparency = look::THEME_DECIDES;
+	again.read(s.write());
+	test::eq(again.taste.transparency, look::THEME_DECIDES);
 }
 
 fn void icons_are_multiplied() // Some programs multiply the colors of their icons with the opacity, others do not

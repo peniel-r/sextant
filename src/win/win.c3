@@ -102,15 +102,17 @@ fn String when(long at) // Temporary. As people here write it
 struct Look
 {
 	Palette palette;
+	Palette solid; // The same for what lies on something opaque: fields, messages and questions
 	bool is_animated;
-	bool is_translucent;
+	Glass glass;
 	float text_scale;
 }
 
 fn bool Look.is_same(&self, Look* other)
 {
-	return self.is_animated == other.is_animated && self.is_translucent == other.is_translucent && self.text_scale == other.text_scale
-		&& self.palette.is_same(&other.palette);
+	return self.is_animated == other.is_animated && self.text_scale == other.text_scale
+		&& self.glass.backdrop == other.glass.backdrop && self.glass.bars == other.glass.bars && self.glass.body == other.glass.body
+		&& self.palette.is_same(&other.palette) && self.solid.is_same(&other.solid);
 }
 
 fn uint read_number(String key, String name, uint otherwise) @private => @pool()
@@ -142,17 +144,18 @@ fn float pretended_scale() => @pool()
 	return (float)(pretend("scale").to_double() ?? 0);
 }
 
-fn Look look_now() => @pool()
+fn Look look_now(Taste* taste) => @pool()
 {
 	const String PERSONALIZE = `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`;
-	Look look = { .is_animated = true, .is_translucent = read_number(PERSONALIZE, "EnableTransparency", 1) != 0 };
+	bool is_translucent = read_number(PERSONALIZE, "EnableTransparency", 1) != 0;
+	if (pretend("opaque").len > 0) is_translucent = false;
+	Look look = { .is_animated = true, .glass = is_translucent ? look::glass_for(taste) : look::NO_GLASS };
 	Win32_BOOL animates = 1;
 	if (parameters_info(0x1042, 0, &animates, 0)) look.is_animated = animates != 0;
 	look.text_scale = (float)read_number(`Software\Microsoft\Accessibility`, "TextScaleFactor", 100) / 100;
 	if (look.text_scale < 1 || look.text_scale > 2.25f) look.text_scale = 1;
 
 	if (pretend("still").len > 0) look.is_animated = false;
-	if (pretend("opaque").len > 0) look.is_translucent = false;
 
 	ContrastTheme theme = { .size = ContrastTheme::size };
 	bool is_pretended = pretend("contrast").len > 0;
@@ -163,13 +166,14 @@ fn Look look_now() => @pool()
 		uint chosen = is_pretended ? 0xFFA1BFDE : from_bgr(system_color(13));
 		uint on_chosen = is_pretended ? 0xFF212D3B : from_bgr(system_color(14));
 		look.is_animated = false;
-		look.is_translucent = false;
+		look.glass = look::NO_GLASS;
 		look.palette = {
 			.is_contrast = true, .is_dark = look::luminance(background) < 0.2f,
 			.pastel = background, .well = background, .field = background, .frost = background, .text = text, .muted = text,
 			.hairline = text, .accent = chosen, .on_accent = on_chosen, .negative = text,
 			.ink = text
 		};
+		look.solid = look.palette;
 		return look;
 	}
 	bool is_dark = read_number(PERSONALIZE, "AppsUseLightTheme", 1) == 0;
@@ -178,23 +182,47 @@ fn Look look_now() => @pool()
 	uint accent = from_bgr(read_number(`Software\Microsoft\Windows\DWM`, "AccentColor", 0xFFD47800));
 	String other = pretend("accent");
 	if (other.len > 0) accent = (uint)(other.to_uint(16) ?? 0) | 0xFF000000;
-	look.palette = look::palette_create(accent, is_dark);
+	look.solid = look::palette_for(taste.theme, accent, is_dark);
+	look.palette = look.solid.with_text(taste.text, &look.glass);
 	return look;
 }
 
-fn void set_backdrop(Window window, Look* look) // Behind the header and the footer
+struct Accent @private { int state; int flags; uint color; int animation; }
+struct Attribute @private { uint kind; void* data; usz size; }
+alias SetComposition @private = fn Win32_BOOL(Window window, Attribute* attribute);
+
+fn bool set_glass(Window window, bool is_on) @private => @pool() // Blurs without a tint. Windows has no documented way. False if this one is gone
 {
+	SetComposition set = (SetComposition)win32::getProcAddress(win32::getModuleHandleW("user32.dll".to_temp_wstring()!!), "SetWindowCompositionAttribute");
+	const uint ACCENT_POLICY = 19;
+	const int BLUR_BEHIND = 3;
+	Accent accent = { .state = is_on ? BLUR_BEHIND : 0 };
+	return set && set(window, &&(Attribute) { ACCENT_POLICY, &accent, Accent::size }) != 0;
+}
+
+Backdrop backdrop_now @private;
+
+fn void set_backdrop(Window window, Look* look) // As in backdrop.c of Brim
+{
+	Backdrop kind = look.glass.backdrop;
+	Backdrop before = backdrop_now;
+	backdrop_now = kind;
+	if (before == GLASS && kind != GLASS) set_glass(window, false);
+	if (kind == GLASS && !set_glass(window, true)) kind = ACRYLIC;
+	int none = 1;
+	int type = kind == ACRYLIC ? 3 : kind == MICA ? 2 : kind == MICA_ALT ? 4 : none;
+	bool is_typed = type != none;
 	Win32_BOOL is_dark = look.palette.is_dark ? 1 : 0;
-	int type = look.is_translucent ? 3 : 1; // Acrylic or nothing
 	int round = 2;
 	int small = 3;
 	Margins all = { -1, -1, -1, -1 };
-	Margins none;
-	extend_frame(window, look.is_translucent ? &all : &none);
+	Margins nothing;
+	if (is_typed && before != kind) set_attribute(window, 38, &none, 4); // From one to another only over nothing
+	extend_frame(window, is_typed ? &all : &nothing);
 	set_attribute(window, 20, &is_dark, 4);
-	set_attribute(window, 33, look.is_translucent ? &small : &round, 4);
+	set_attribute(window, 33, is_typed ? &small : &round, 4);
 	set_attribute(window, 38, &type, 4);
-	if (!look.is_translucent) return;
+	if (!is_typed) return;
 	// Windows only begins to draw it when the corners change after this. Found out for Brim
 	send_message(window, WM_NCACTIVATE, 1, 0);
 	dwm_flush();

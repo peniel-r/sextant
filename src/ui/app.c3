@@ -122,7 +122,6 @@ State app;
 
 fn void start()
 {
-	app.look = win::look_now();
 	app.parts.all.init(mem);
 	app.found.init(mem);
 	app.apps.init(mem);
@@ -156,7 +155,7 @@ fn void report(String text)
 
 fn bool on_look_changed() // Whether it has really changed. Some programs announce other settings all the time
 {
-	win::Look look = win::look_now();
+	win::Look look = win::look_now(&app.settings.taste);
 	if (look.is_same(&app.look)) return false;
 	app.look = look;
 	app.is_dirty = true;

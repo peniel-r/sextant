@@ -31,6 +31,8 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
 10. [x] **Everything.** If it is running, it is asked instead of Windows Search. Nothing is bundled or installed.
     Tried with a program that answers as its SDK says, also with wrong, late and no answers. And with the real one, 1.4.1.1032, in three folders. Not tried yet: the alpha of 1.5, and whole drives.
     Found on the way and fixed: next to another program that reads the clipboard, some copies were missed. And if fewer files arrived than were shown, Sextant could end or choose another file.
+11. [x] **Themes, backdrop, transparency and the color of the text**, as in Brim, but chosen in the settings. Asked for after step 10.
+    Tried over a busy background on one screen at 100%: all five backdrops, switched while it was open and after closing it, and with a contrast theme and without transparency, both with `--look`. Not tried yet: Windows before 11 22H2, and all 21 themes by eye; a test measures the contrast of each.
 
 ## Budgets that `check` enforces
 

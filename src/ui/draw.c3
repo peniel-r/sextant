@@ -1,4 +1,4 @@
-// One frame: frost header with the field, a list on pastel, and a frost footer (M1).
+// One frame: frost header with the field, a list on pastel, and a frost footer (M1). A theme or the user may want more glass.
 module sextant::app;
 import sextant::clips, sextant::snippets, sextant::edit, sextant::look, sextant::query, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::math;
 
@@ -23,7 +23,7 @@ fn void? frame()
 	bool is_fading = app.shown < 1;
 	if (is_fading) render::layer(all, app.shown);
 	render::fill({ 0, 0, WIDTH, HEADER }, frost()); // Not below the veil, or the windows behind would show
-	render::fill({ 0, HEADER, WIDTH, LIST }, app.look.palette.pastel);
+	render::fill({ 0, HEADER, WIDTH, LIST }, look::with_opacity(app.look.palette.pastel, app.look.glass.body));
 	render::fill({ 0, HEADER + LIST, WIDTH, FOOTER }, frost());
 	float veil = app.look.palette.is_contrast ? 1 : 1 - 0.6f * app.recording.shown; // What cannot be used now is at 40% (M6), but not in a contrast theme (W1)
 	if (veil < 1) render::layer(all, veil);
@@ -44,10 +44,7 @@ fn void? frame()
 	if (!app.is_moving) app.time = 0; // The next movement begins with a frame of its own
 }
 
-fn uint frost() // Over the acrylic of Windows, or alone
-{
-	return app.look.is_translucent ? look::with_opacity(app.look.palette.frost, 0.90f) : app.look.palette.frost;
-}
+fn uint frost() => look::with_opacity(app.look.palette.frost, app.look.glass.bars); // Over the backdrop of Windows, or alone
 
 fn void draw_header(Box box)
 {
@@ -65,7 +62,7 @@ fn void draw_header(Box box)
 
 fn void draw_query(Box box) // A well (M3)
 {
-	Palette* p = &app.look.palette;
+	Palette* p = &app.look.solid;
 	add_part({ .action = FIELD, .role = FIELD, .box = box, .takes_focus = true }, "Search");
 	render::fill(box, p.field, 6);
 	render::outline(box, p.is_contrast ? p.text : p.muted, 6, hair()); // Its edge has 3:1 (W4)
@@ -87,7 +84,7 @@ fn String hint_of(View view)
 
 fn void draw_line(Edit* edit, Box inner, String hint, bool has_focus) // The text of a field with one line
 {
-	Palette* p = &app.look.palette;
+	Palette* p = &app.look.solid;
 	String text = edit.str();
 	if (text.len == 0) render::text(hint, inner, p.muted, QUERY_STYLE);
 	if (!has_focus)
