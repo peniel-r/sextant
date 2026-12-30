@@ -29,7 +29,9 @@ fn bool has_news(win::Window window) => clipboard_number() != last_read && clipb
 
 fn uint format_of(String name) @private => @pool() { return named_format(name.to_temp_wstring()!!); }
 
-fn bool open(win::Window window) @private // Another program may have it for a moment
+// Another program may have it for a moment. Never without a window: if both have none, Windows lets both in, but only one
+// gets the data
+fn bool open(win::Window window) @private
 {
 	for (int i = 0; i < 30; i++)
 	{
@@ -70,7 +72,7 @@ fn int read_on_thread(void* data) @private
 	{
 		Clip clip = { .id = job.id, .at = job.at };
 		Clip* made;
-		if (open(null) && read(&clip, job.folder))
+		if (open(job.window) && read(&clip, job.folder))
 		{
 			made = mem::new(Clip);
 			*made = clip;

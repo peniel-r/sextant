@@ -207,8 +207,9 @@ fn void read_apps() // Again after a minute: something may have been installed
 
 // ---- What the threads send
 
-fn void on_apps(Apps* fresh) // Takes them over
+fn void on_apps(Apps* fresh) => @pool() // Takes them over
 {
+	String place = place_at(app.current);
 	app.is_reading = false;
 	app.read_at = win::seconds();
 	defer mem::free(fresh);
@@ -232,7 +233,7 @@ fn void on_apps(Apps* fresh) // Takes them over
 	shell::free_apps(&app.apps);
 	app.apps = *fresh;
 	sort::quicksort(app.apps.array_view(), fn int(App a, App b) => compare_names(&a.key, &b.key));
-	search_again();
+	search_again(place);
 }
 
 const String OWN = "sextant:"; // Ids of what is no app, but found like one and can have a shortcut
@@ -388,9 +389,10 @@ fn int compare_found(Found a, Found b) // The lists are in a good order already,
 	return a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
 }
 
-fn void search_again() => @pool() // After apps were read or files were found. The same one stays chosen
+// After apps were read or files were found. The same one stays chosen: its place has to be taken before the lists change,
+// as the rows still point into the old ones
+fn void search_again(String place)
 {
-	String place = place_at(app.current);
 	bool was_moved = app.is_moved;
 	search();
 	if (was_moved) choose_place(place);

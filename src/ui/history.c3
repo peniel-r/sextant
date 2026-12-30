@@ -110,12 +110,13 @@ fn void on_clip(uint number, Clip* fresh) => @pool() // Takes it over. null if t
 	defer on_copied(); // Something else may be there by now
 	if (!fresh) return;
 	defer mem::free(fresh);
+	String place = place_at(app.current);
 	Clip* same = app.clips.same_as(fresh);
 	if (same) drop_clip(same.id);
 	app.clips.add(*fresh);
 	write_line(fresh.line());
 	drop_old_clips();
-	if (app.is_open && app.view == CLIPBOARD) search_again();
+	if (app.view == CLIPBOARD) search_again(place); // Also while it fades out
 }
 
 // ---- Among the results

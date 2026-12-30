@@ -71,17 +71,18 @@ fn void find_files(String text) // One search at a time. If more was typed meanw
 	files::set_text(&app.answered, app.wanted); // Not again for the same
 }
 
-fn void on_files(Answer* answer) // Takes it over
+fn void on_files(Answer* answer) => @pool() // Takes it over
 {
 	defer index::free_answer(answer);
 	app.is_finding = false;
 	if (app.wanted.len == 0 || !app.is_open) return;
 	app.is_index_broken = answer.has_failed;
 	files::set_text(&app.answered, answer.text);
+	String place = place_at(app.current);
 	foreach (&one : app.files) one.is_hit = false;
 	foreach (&hit : answer.hits) add_file(hit.path, hit.is_folder, false, true);
 	drop_files(false);
-	search_again();
+	search_again(place);
 }
 
 fn void add_found_files(Query* q, String small) // To what was found
