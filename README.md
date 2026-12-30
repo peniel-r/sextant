@@ -22,6 +22,7 @@ What is next is in the [plan](PLAN.md).
 | `f` and a space | Only files and folders |
 | Ctrl+K | Shortcuts of apps. Enter records one for the chosen app |
 | Shift+Del | Delete the chosen clip or snippet, at once and for good |
+| Ctrl+, | Settings |
 | Ctrl+N, Ctrl+E | In the snippets: write a new one, change the chosen one |
 | Ctrl+Enter | Paste a copied video. Enter opens it |
 | Esc | Back, close |
@@ -38,19 +39,23 @@ Type `clipboard` or `snippets` to open them, or give them a shortcut of their ow
 - **Limits.** Texts are pasted without their formatting. Texts over 8 MB are not kept, and the search looks at the first 1,000 bytes of each. Files are kept as paths, so one that you delete cannot be pasted any more.
 - **Pasting** replaces what is on the clipboard.
 
-These are in `%APPDATA%\Sextant\settings.json`. Start Sextant again after a change:
+## Settings
 
-| | |
-| --- | --- |
-| `"clipboard_days": 90` | How long clips are kept. `0` turns the history off |
-| `"clipboard_mb": 1024` | How much of them |
-| `"expand_snippets": false` | With `true`, typing the keyword of a snippet in any app becomes its text. Choose keywords that you never type otherwise, such as `;mail` |
+Press Ctrl+, in Sextant, type `sextant settings`, or right-click its icon next to the clock. A change counts at once.
+
+- **Shortcut that opens Sextant**, for example if another app has Alt+Space.
+- **Start with Windows.**
+- **How long, and how much, of what you copy is kept.** A shorter time or less space deletes the oldest at once, and "Nothing" deletes all of it.
+- **Expand snippets while typing.** Choose keywords that you never type otherwise, such as `;mail`.
+- **Word for files only**, instead of `f`.
+
+They are saved in `%APPDATA%\Sextant\settings.json`. Exit Sextant before you change that file yourself.
 
 ## Good to know
 
-A file is missing? Windows may not have its folder in the index: Settings, Privacy & security, Searching Windows. A letter or word other than `f` can be set as `files` in `%APPDATA%\Sextant\settings.json`, for example `"files": "file"`. With `""` there is none.
+A file is missing? Windows may not have its folder in the index: Settings, Privacy & security, Searching Windows.
 
-If another app has Alt+Space, close that app, or change `open` in `%APPDATA%\Sextant\settings.json`, for example to `"Ctrl+Space"`. Then start Sextant again. A right click on its icon next to the clock has "Start with Windows" and "Exit".
+If another app has Alt+Space, close that app and start Sextant again, or choose another shortcut in the settings.
 
 ## Install
 

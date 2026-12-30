@@ -66,6 +66,10 @@ fn void Settings.read_members(&self, String text)
 	}
 }
 
+fn String days_text(long days) => days == 0 ? "Off" : days == 365 ? "1 year" : days == 1 ? "1 day" : string::tformat("%d days", days); // Temporary
+
+fn String space_text(long mb) => mb >= 1024 && mb % 1024 == 0 ? string::tformat("%d GB", mb / 1024) : string::tformat("%d MB", mb); // Temporary
+
 fn void read_number(String raw, long most, long* number) @private
 {
 	long? value = raw.to_long();

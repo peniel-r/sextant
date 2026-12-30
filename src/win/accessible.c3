@@ -297,6 +297,12 @@ fn int set_focus(void* self) @private
 		app::app.is_moved = true;
 		app::choose((sz)part.value);
 	}
+	if (part.action == SETTING)
+	{
+		app::app.is_moved = true;
+		app::app.setting = (Setting)(int)part.value;
+		app::app.is_dirty = true;
+	}
 	wake();
 	return OK;
 }

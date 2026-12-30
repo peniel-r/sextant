@@ -3,8 +3,6 @@ module sextant;
 import sextant::accessible, sextant::app, sextant::clipboard, sextant::clips, sextant::files, sextant::index, sextant::keys, sextant::look, sextant::render, sextant::settings, sextant::shell;
 import sextant::win, std::os::win32, std::io, std::math, std::sort;
 
-const int OPEN_SHORTCUT = 1;
-
 struct Main
 {
 	win::Window window;
@@ -44,7 +42,7 @@ fn int main(String[] arguments) @winmain
 			case "--keys": m.takes_keys = true;
 			case "--clipboard": m.takes_clips = true;
 			case "--view":
-				if (has_more) view = arguments[++i] == "clipboard" ? View.CLIPBOARD : View.SNIPPETS;
+				if (has_more) view = view_named(arguments[++i]);
 			case "--bench": m.is_bench = m.is_quiet = true;
 		}
 	}
@@ -58,8 +56,10 @@ fn int main(String[] arguments) @winmain
 		win::say("Sextant could not open its window.");
 		return 1;
 	}
+	app::app.is_apart = m.is_apart;
 	app::app.takes_keys = !m.is_apart || m.takes_keys;
-	if (!m.is_apart) set_up();
+	app::app.takes_clips = !m.is_apart || m.takes_clips;
+	if (m.is_apart) { app::bind_opener(); } else { set_up(); }
 	set_up_shortcuts();
 	set_up_clipboard();
 	app::read_apps();
@@ -76,16 +76,27 @@ fn int main(String[] arguments) @winmain
 	return code;
 }
 
+fn View view_named(String name)
+{
+	switch (name)
+	{
+		case "clipboard": return CLIPBOARD;
+		case "snippets": return SNIPPETS;
+		case "settings": return SETTINGS;
+		default: return SEARCH;
+	}
+}
+
 fn void set_up() // What only one of them can have
 {
 	Main* m = &main_window;
 	m.tray_was_made = win::tray_was_made();
 	win::show_tray(m.window);
-	if (app::app.settings.open.caps || win::take_shortcut(m.window, OPEN_SHORTCUT, app::app.settings.open)) return;
+	if (app::bind_opener()) return;
 	@pool()
 	{
-		String text = string::tformat(`%s belongs to another app. Close that app and start Sextant again, or change "open" in %s\settings.json`,
-			app::app.settings.open.text(), m.folder);
+		String text = string::tformat(`%s belongs to another app. Close that app and start Sextant again, or choose another one in the settings: right click on this icon`,
+			app::app.settings.open.text());
 		win::notify(m.window, text);
 	};
 }
@@ -110,8 +121,7 @@ fn void set_up_clipboard() => @pool()
 		win::make_folder(folder);
 	}
 	app::load_clips(string::tformat(`%s\clipboard`, folder));
-	if (m.is_apart && !m.takes_clips) return;
-	if (app::keeps_clips() && !clipboard::listen(m.window)) win::notify(m.window, "Windows does not tell Sextant what is copied, so there is no history");
+	if (!app::listen_to_clips()) win::notify(m.window, "Windows does not tell Sextant what is copied, so there is no history");
 }
 
 fn void read_settings() => @pool()
@@ -129,7 +139,11 @@ fn void save() => @pool()
 	Main* m = &main_window;
 	win::make_folder(m.folder);
 	String path = string::tformat(`%s\settings.json`, m.folder);
-	if (!file::exists(path)) (void)files::replace(path, app::app.settings.write()); // So that it can be changed
+	if (app::app.has_new_settings || !file::exists(path))
+	{
+		if (catch files::replace(path, app::app.settings.write())) app::report("The settings could not be saved");
+		app::app.has_new_settings = false;
+	}
 	if (app::app.must_save)
 	{
 		app::app.must_save = false;
@@ -272,6 +286,7 @@ fn int run()
 		}
 		if (app::app.is_wanted) show_wanted();
 		if (app::app.paste.is_wanted) paste();
+		if (app::app.wants_choice) app::choose_value();
 		if (app::app.must_save) save();
 		if (m.is_visible && (app::app.is_dirty || app::app.is_moving))
 		{
@@ -304,7 +319,7 @@ fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM
 	switch (message)
 	{
 		case win::WM_HOTKEY:
-			if (w == OPEN_SHORTCUT) { toggle(); } else { app::on_shortcut((sz)w - app::FIRST_ID); }
+			if (w == app::OPEN_ID) { toggle(); } else { app::on_shortcut((sz)w - app::FIRST_ID); }
 			return 0;
 		case win::WM_SHORTCUT:
 			Shortcut keys = keys::unpack((uint)w);
@@ -444,6 +459,7 @@ fn void on_tray(uint event)
 	switch (win::ask_tray(m.window))
 	{
 		case OPEN: show();
+		case SETTINGS: show(SETTINGS);
 		case START_WITH_WINDOWS: win::set_starts_with_windows(!win::starts_with_windows());
 		case EXIT: win32::postQuitMessage(0);
 		default: break;

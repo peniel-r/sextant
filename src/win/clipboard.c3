@@ -11,6 +11,7 @@ const usz MOST_TEXT @private = 8 * 1024 * 1024;  // Bytes. More would not fit in
 const usz MOST_PNG @private = 16 * 1024 * 1024;  // A larger one is taken as a bitmap
 
 extern fn Win32_BOOL add_listener(win::Window window) @cname("AddClipboardFormatListener") @private;
+extern fn Win32_BOOL remove_listener(win::Window window) @cname("RemoveClipboardFormatListener") @private;
 extern fn win::Window clipboard_owner() @cname("GetClipboardOwner") @private;
 extern fn uint clipboard_number() @cname("GetClipboardSequenceNumber") @private;
 extern fn Win32_BOOL has_format(uint format) @cname("IsClipboardFormatAvailable") @private;
@@ -19,6 +20,8 @@ extern fn usz global_size(void* data) @cname("GlobalSize") @private;
 extern fn win::Window front_window() @cname("GetForegroundWindow") @private;
 
 fn bool listen(win::Window window) => add_listener(window) != 0; // It gets WM_CLIPBOARDUPDATE
+
+fn void ignore(win::Window window) => remove_listener(window);
 
 uint last_read; // The number of what was read last. Windows counts all changes
 

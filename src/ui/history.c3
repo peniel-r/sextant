@@ -18,6 +18,15 @@ fn String clip_index() => string::tformat(`%s\index.jsonl`, app.clip_folder);
 
 fn bool keeps_clips() => app.settings.clipboard_days > 0 && app.settings.clipboard_mb > 0;
 
+fn bool listen_to_clips() // As the settings want it. False if Windows refuses
+{
+	bool wants = app.takes_clips && keeps_clips();
+	if (wants == app.listens) return true;
+	app.listens = wants && clipboard::listen(app.window);
+	if (!wants) clipboard::ignore(app.window);
+	return app.listens == wants;
+}
+
 fn void load_clips(String folder) => @pool()
 {
 	files::set_text(&app.clip_folder, folder);
@@ -47,10 +56,28 @@ fn void delete_orphans() // Files without a clip, if the program ended in betwee
 	}
 }
 
-fn void drop_old_clips()
+fn void drop_old_clips() => @pool() // All of them, if none should be kept
 {
+	if (app.clips.all.len() == 0) return;
+	if (!keeps_clips())
+	{
+		foreach (&clip : app.clips.all) if (clip.has_file()) (void)file::delete(clip_path(clip));
+		long last = app.clips.last;
+		app.clips.free();
+		app.clips.last = last;
+		if (catch files::replace(clip_index(), "")) report("The clipboard history could not be deleted");
+		return;
+	}
+	DString gone; // They are written at once, as there may be thousands
+	gone.tinit();
 	long bytes = app.settings.clipboard_mb * 1024 * 1024;
-	while (Clip* old = app.clips.too_old(win::now(), app.settings.clipboard_days, bytes)) drop_clip(old.id);
+	while (Clip* old = app.clips.too_old(win::now(), app.settings.clipboard_days, bytes))
+	{
+		if (old.has_file()) (void)file::delete(clip_path(old));
+		gone.append_string(clips::gone_line(old.id));
+		app.clips.remove(old.id);
+	}
+	if (gone.len() > 0) write_line(gone.str_view());
 }
 
 fn void write_line(String line)

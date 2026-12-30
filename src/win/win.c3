@@ -230,11 +230,27 @@ fn bool is_first() => @pool() // Otherwise the one that runs already is asked to
 
 const String RUN @private = `Software\Microsoft\Windows\CurrentVersion\Run`;
 
-fn bool starts_with_windows() => @pool()
+fn sz own_path(Char16[] path) @private // With quotes. Returns its length without the 0 at the end. 0: it does not fit
 {
-	uint size;
+	uint length = module_name(null, &path[1], (uint)path.len - 3);
+	if (length == 0 || (sz)length >= path.len - 3) return 0;
+	path[0] = '"';
+	path[length + 1] = '"';
+	path[length + 2] = 0;
+	return (sz)length + 2;
+}
+
+fn bool starts_with_windows() => @pool() // This program. A copy of it somewhere else does not count
+{
+	Char16[1024] told;
+	Char16[1024] own;
+	uint size = 2048;
 	const uint AS_TEXT = 2;
-	return win32::regGetValueW(CURRENT_USER, RUN.to_temp_wstring()!!, "Sextant".to_temp_wstring()!!, AS_TEXT, null, null, &size) == 0;
+	if (win32::regGetValueW(CURRENT_USER, RUN.to_temp_wstring()!!, "Sextant".to_temp_wstring()!!, AS_TEXT, null, &told, &size) != 0) return false;
+	if (own_path(&own) == 0) return false;
+	String a = string::tfrom_wstring((WString)&told) ?? "";
+	String b = string::tfrom_wstring((WString)&own) ?? "-";
+	return a.to_lower_tcopy() == b.to_lower_tcopy();
 }
 
 fn void set_starts_with_windows(bool does) => @pool()
@@ -247,12 +263,8 @@ fn void set_starts_with_windows(bool does) => @pool()
 		return;
 	}
 	Char16[1024] program;
-	uint length = module_name(null, &program[1], program.len - 3);
-	if (length == 0 || length >= program.len - 3) return;
-	program[0] = '"';
-	program[length + 1] = '"';
-	program[length + 2] = 0;
-	set_value(CURRENT_USER, path, name, 1, &program, (length + 3) * 2);
+	sz length = own_path(&program);
+	if (length > 0) set_value(CURRENT_USER, path, name, 1, &program, (uint)(length + 1) * 2);
 }
 
 fn bool take_shortcut(Window window, int id, Shortcut shortcut) // False if another program has it
@@ -337,13 +349,14 @@ fn void notify(Window window, String text) // Next to the icon in the tray
 	notify_icon(1, &icon);
 }
 
-enum Choice { NOTHING, OPEN, START_WITH_WINDOWS, EXIT }
+enum Choice { NOTHING, OPEN, SETTINGS, START_WITH_WINDOWS, EXIT }
 
 fn Choice ask_tray(Window window) => @pool() // A menu of Windows (W8)
 {
 	void* menu = create_menu();
 	defer destroy_menu(menu);
 	append_menu(menu, 0, (usz)Choice.OPEN.ordinal, "Open".to_temp_wstring()!!);
+	append_menu(menu, 0, (usz)Choice.SETTINGS.ordinal, "Settings".to_temp_wstring()!!);
 	append_menu(menu, starts_with_windows() ? 8 : 0, (usz)Choice.START_WITH_WINDOWS.ordinal, "Start with Windows".to_temp_wstring()!!);
 	append_menu(menu, 0x800, 0, null);
 	append_menu(menu, 0, (usz)Choice.EXIT.ordinal, "Exit".to_temp_wstring()!!);
@@ -354,4 +367,16 @@ fn Choice ask_tray(Window window) => @pool() // A menu of Windows (W8)
 	const uint RIGHT_BUTTON = 2;
 	int choice = track_menu(menu, RETURNS | RIGHT_BUTTON, at.x, at.y, 0, window, null);
 	return (Choice)choice;
+}
+
+fn sz choose(Window window, String[] texts, sz now, int x, int y) => @pool() // From a menu that ends at this point of the window. -1: none
+{
+	void* menu = create_menu();
+	defer destroy_menu(menu);
+	foreach (i, text : texts) append_menu(menu, i == now ? 8 : 0, (usz)i + 1, text.to_temp_wstring()!!);
+	Win32_POINT at = { x, y };
+	win32::clientToScreen(window, &at);
+	const uint RETURNS = 0x100;
+	const uint ENDS_THERE = 8;
+	return (sz)track_menu(menu, RETURNS | ENDS_THERE, at.x, at.y, 0, window, null) - 1;
 }

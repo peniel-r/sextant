@@ -31,6 +31,14 @@ struct State
 	win::Window window;
 	win::Window previous; // Was in front before. Gets what is pasted
 	Settings settings;
+	bool has_new_settings; // They have to be saved
+	Setting setting;  // The row that has the keyboard
+	Spring[2] knobs;  // Of the switches
+	bool wants_choice; // A menu has to open
+	bool is_apart;    // For tests, next to an installed one
+	bool pretends_to_start;
+	bool takes_clips; // Tests leave the clipboard alone
+	bool listens;     // To the clipboard
 	Picks picks;
 	bool has_picked; // Something has to be saved when the window closes
 	Shortcuts shortcuts;
@@ -171,6 +179,11 @@ fn void open(View view = SEARCH)
 	app.pressed = app.hovered = 0;
 	app.lights = {};
 	report("");
+	if (view == SETTINGS)
+	{
+		enter_settings();
+		app.is_moved = false;
+	}
 	read_apps();
 	remember_files();
 	search();
@@ -225,10 +238,11 @@ fn void on_apps(Apps* fresh) // Takes them over
 const String OWN = "sextant:"; // Ids of what is no app, but found like one and can have a shortcut
 const String OWN_CLIPBOARD = "sextant:clipboard";
 const String OWN_SNIPPETS = "sextant:snippets";
+const String OWN_SETTINGS = "sextant:settings";
 
 fn void add_own(Apps* apps)
 {
-	foreach (pair : (String[2][]) { { "Clipboard history", OWN_CLIPBOARD }, { "Snippets", OWN_SNIPPETS } })
+	foreach (pair : (String[2][]) { { "Clipboard history", OWN_CLIPBOARD }, { "Snippets", OWN_SNIPPETS }, { "Sextant settings", OWN_SETTINGS } })
 	{
 		App one = { .key = match::prepare(pair[0]) };
 		files::set_text(&one.name, pair[0]);
@@ -237,7 +251,7 @@ fn void add_own(Apps* apps)
 	}
 }
 
-fn View view_of(String id) => id == OWN_CLIPBOARD ? View.CLIPBOARD : View.SNIPPETS;
+fn View view_of(String id) => id == OWN_CLIPBOARD ? View.CLIPBOARD : id == OWN_SNIPPETS ? View.SNIPPETS : View.SETTINGS;
 
 fn int compare_names(Name* a, Name* b)
 {
@@ -462,7 +476,9 @@ fn void act(Part* part, bool by_mouse) // For the mouse and for screen readers
 	switch (part.action)
 	{
 		case RESULT: run((sz)part.value);
-		case OPEN: run(app.current);
+		case OPEN: if (app.view == SETTINGS) { change(app.setting); } else { run(app.current); }
+		case SETTINGS: show_view(SETTINGS);
+		case SETTING: change((Setting)(int)part.value);
 		case SHORTCUTS: show_view(SHORTCUTS);
 		case BACK: go_back();
 		case DELETE_ONE: delete_one(app.current);
@@ -474,6 +490,7 @@ fn void act(Part* part, bool by_mouse) // For the mouse and for screen readers
 		case CANCEL: end_recording();
 		default: break;
 	}
+	if (by_mouse && app.view == SETTINGS) app.is_moved = false; // No ring after a click (W3)
 }
 
 fn void edit_current()
@@ -502,6 +519,7 @@ fn ulong focus() // What the keyboard is at. The field keeps the keys, but the c
 {
 	if (app.recording.is_on) return ui::id_of(RECORDING);
 	if (app.view == EDIT) return ui::id_of(FIELD, app.field.ordinal);
+	if (app.view == SETTINGS) return ui::id_of(SETTING, app.setting.ordinal);
 	if (app.is_moved && app.found.len() > 0) return ui::id_of(RESULT, app.current);
 	return ui::id_of(FIELD);
 }
@@ -620,6 +638,12 @@ fn void on_text(String text)
 		app.is_dirty = true;
 		return;
 	}
+	if (app.view == SETTINGS)
+	{
+		on_setting_text(text);
+		app.is_dirty = true;
+		return;
+	}
 	app.query.insert(text, true);
 	on_typed();
 }
@@ -627,6 +651,7 @@ fn void on_text(String text)
 fn void on_edited(Edit* edit)
 {
 	if (edit == &app.query) on_typed();
+	if (app.view == SETTINGS) take_alias();
 }
 
 fn void on_typed()
@@ -655,6 +680,15 @@ fn bool on_key(win::Key key, bool control, bool shift)
 		case LETTER_K:
 			if (!control) return false;
 			if (app.view == SHORTCUTS) { go_back(); } else { show_view(SHORTCUTS); }
+			return true;
+		default: break;
+	}
+	if (app.view == SETTINGS && key != COMMA) return on_setting_key(key, control, shift);
+	switch (key)
+	{
+		case COMMA:
+			if (!control) return false;
+			if (app.view == SETTINGS) { go_back(); } else { show_view(SETTINGS); }
 			return true;
 		case LETTER_N:
 			if (!control || app.view != SNIPPETS) return false;

@@ -27,7 +27,8 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
    Not tried yet: a real password manager (only the marks they set), copying from Office or a browser, pasting into a program that runs as administrator, expanding with other keyboard layouts, and a video actually opening in the player.
 8. [x] **Finish.** Contrast theme, keyboard only, animation off, 100 to 200% scaling, README, and a zip from `release`.
    Every view in light, dark, contrast, with a yellow and a gray accent, without animation and transparency, and at 100, 150 and 200%, with `--look`. Everything with simulated keys only, and pressing the shortcut three times while it opens. Not tried yet: switching the real settings of Windows while it runs, a second screen with another scaling, and a screen reader read aloud.
-9. [ ] **Later: Everything.** If it is running, ask it instead of Windows Search. Nothing is bundled or installed.
+9. [x] **Settings.** Asked for after step 8: a view of their own, from the menu of the tray icon, with Ctrl+, and by name. Changes count at once, without starting again.
+10. [ ] **Later: Everything.** If it is running, ask it instead of Windows Search. Nothing is bundled or installed.
 
 ## Budgets that `check` enforces
 
@@ -36,7 +37,7 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
 
 ## Good to know
 
-- Until step 9, files that Windows doesn't index won't be found. My test found no "render" file in `D:\repo`, though Almanac has one. You can add folders in Windows' search settings.
+- Until step 10, files that Windows doesn't index won't be found. My test found no "render" file in `D:\repo`, though Almanac has one. You can add folders in Windows' search settings.
 - Flow Launcher also uses Alt+Space, so close it or choose another shortcut before step 3.
 
 ## Confirmed

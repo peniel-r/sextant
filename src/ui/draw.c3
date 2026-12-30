@@ -52,7 +52,14 @@ fn uint frost() // Over the acrylic of Windows, or alone
 fn void draw_header(Box box)
 {
 	Box well = { box.x + 10, box.y + 10, box.width - 20, 36 };
-	if (app.view == EDIT) { draw_line_field(NAME, well, "Name", "Name of the snippet"); } else { draw_query(well); }
+	switch (app.view)
+	{
+		case EDIT: draw_line_field(NAME, well, "Name", "Name of the snippet");
+		case SETTINGS:
+			add_part({ .role = TEXT, .box = well }, "Settings");
+			render::text("Settings", { well.x + 8, well.y, well.width - 8, well.height }, app.look.palette.text, { .size = 16, .is_strong = true });
+		default: draw_query(well);
+	}
 	render::fill({ box.x, box.bottom() - hair(), box.width, hair() }, app.look.palette.hairline);
 }
 
@@ -112,6 +119,11 @@ fn void draw_middle(Box box)
 		draw_editor(box);
 		return;
 	}
+	if (app.view == SETTINGS)
+	{
+		draw_settings(box);
+		return;
+	}
 	if (!is_split || app.found.len() == 0)
 	{
 		draw_list(box);
@@ -151,7 +163,7 @@ fn void draw_list(Box box)
 fn String nothing_text() // Why there is no result
 {
 	bool is_typed = app.query.str().trim().len > 0;
-	if (app.view == CLIPBOARD) return is_typed ? "Nothing found" : keeps_clips() ? "What you copy from now on appears here" : "The clipboard history is turned off in settings.json";
+	if (app.view == CLIPBOARD) return is_typed ? "Nothing found" : keeps_clips() ? "What you copy from now on appears here" : "The clipboard history is turned off in the settings";
 	if (app.view == SNIPPETS) return is_typed ? "Nothing found" : "No snippets yet. Ctrl+N writes one";
 	Query q = query::read(app.query.str(), app.view == SEARCH ? app.settings.files_alias() : "");
 	if (q.scope == ALL && !app.has_apps) return "Reading the apps…";
@@ -198,7 +210,7 @@ fn void draw_row(Box box, sz i) => @pool()
 	uint muted = is_current ? p.on_accent : p.muted;
 	if (picture) draw_picture(picture, one ? &one.tone : &file.tone, { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.accent : p.pastel, muted);
 	bool is_own = one && one.id.starts_with(OWN);
-	if (is_own) draw_icon(view_of(one.id) == CLIPBOARD ? IconKind.CLIPBOARD : IconKind.LINES, { box.x + 8, box.y + 8, ICON, ICON }, muted);
+	if (is_own) draw_icon(icon_of(view_of(one.id)), { box.x + 8, box.y + 8, ICON, ICON }, muted);
 	float right = box.right() - 12;
 	if (app.view == SEARCH) right = detail(is_own ? "Sextant" : one ? "App" : file.is_folder ? "Folder" : "File", right, box, muted) - 16;
 	Binding* binding = one ? app.shortcuts.of_app(one.id) : null;
@@ -225,6 +237,8 @@ fn void draw_picture(void* picture, Tone* tone, Box box, uint below, uint plate)
 	render::draw_picture(picture, box);
 }
 
+fn IconKind icon_of(View view) => view == CLIPBOARD ? IconKind.CLIPBOARD : view == SETTINGS ? IconKind.SLIDERS : IconKind.LINES;
+
 fn float detail(String text, float right, Box row, uint color) // At the end of a row. Returns where it begins
 {
 	float width = math::ceil(render::text_size(text).x);
@@ -242,6 +256,7 @@ fn void draw_footer(Box box)
 	if (app.view == SEARCH)
 	{
 		x = footer_button(SHORTCUTS, x, false, box, "Shortcuts", "Ctrl+K");
+		x = footer_button(SETTINGS, x, false, box, "Settings", "Ctrl+,");
 	}
 	else
 	{
@@ -250,6 +265,10 @@ fn void draw_footer(Box box)
 	if (app.view == SNIPPETS) x = footer_button(NEW, x, false, box, "New", "Ctrl+N");
 	if (app.view == SNIPPETS && has_one) x = footer_button(EDIT, x, false, box, "Edit", "Ctrl+E");
 	if ((app.view == SNIPPETS || app.view == CLIPBOARD) && has_one) x = footer_button(DELETE_ONE, x, false, box, "Delete", "Shift+Del");
+	if (app.view == SETTINGS && app.is_moved && app.setting != ALIAS)
+	{
+		right = footer_button(OPEN, right, true, box, is_switch(app.setting) ? (is_on(app.setting) ? "Turn off" : "Turn on") : "Change", "Enter");
+	}
 	if (app.view != EDIT && has_one)
 	{
 		Clip* clip = clip_at(app.current);

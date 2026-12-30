@@ -53,6 +53,7 @@ constset Key : int
 	LETTER_V = 'V',
 	LETTER_X = 'X',
 	LETTER_Z = 'Z',
+	COMMA = 0xBC,
 }
 
 struct TrackMouse @private { uint size; uint flags; Window window; uint time; }

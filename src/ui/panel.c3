@@ -3,8 +3,9 @@ module sextant::app;
 import sextant::files, sextant::keys, sextant::look, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win;
 import sextant::clipboard, sextant::clips, sextant::snippets, std::collections::list, std::math;
 
-enum View { SEARCH, SHORTCUTS, CLIPBOARD, SNIPPETS, EDIT }
+enum View { SEARCH, SHORTCUTS, CLIPBOARD, SNIPPETS, EDIT, SETTINGS }
 
+const int OPEN_ID = 1;        // Of the shortcut that opens the window
 const int FIRST_ID = 100;     // Of the shortcuts that Windows finds
 const int ID_TO_TRY = 99;
 const float VIEW_WAY = 72;    // Of one view that replaces another (V7)
@@ -12,6 +13,7 @@ const float VIEW_WAY = 72;    // Of one view that replaces another (V7)
 struct Recording
 {
 	bool is_on;
+	bool is_opener;  // It will open Sextant and not an app
 	float shown;     // 0 to 1, while it fades
 	String app;      // Its id. Owned, as is the rest
 	String name;
@@ -28,6 +30,7 @@ fn void show_view(View view) => @pool() // What was typed and chosen stays
 	app.slide.aim(0, look::seconds_for(VIEW_WAY, app.look.is_animated));
 	app.is_dirty = true;
 	if (view == EDIT) return; // The list stays as it is below it
+	if (view == SETTINGS) enter_settings();
 	search();
 	choose_place(place);
 }
@@ -39,8 +42,20 @@ fn void record(sz row)
 	App* one = app_at(row);
 	if (!one) return;
 	app.current = row;
-	files::set_text(&app.recording.app, one.id);
-	files::set_text(&app.recording.name, one.name);
+	app.recording.is_opener = false;
+	begin_recording(one.id, one.name);
+}
+
+fn void record_opener()
+{
+	app.recording.is_opener = true;
+	begin_recording("", "opening Sextant");
+}
+
+fn void begin_recording(String id, String name)
+{
+	files::set_text(&app.recording.app, id);
+	files::set_text(&app.recording.name, name);
 	files::set_text(&app.recording.problem, "");
 	app.recording.is_on = true;
 	app.is_dirty = true;
@@ -62,9 +77,16 @@ fn void on_recorded(Shortcut keys) => @pool()
 	files::set_text(&app.recording.problem, problem);
 	app.is_dirty = true;
 	if (problem.len > 0) return;
+	app.recording.is_on = false;
+	if (app.recording.is_opener)
+	{
+		app.settings.open = keys;
+		settings_changed();
+		if (!bind_opener()) report("Windows did not take this shortcut");
+		return;
+	}
 	app.shortcuts.set(app.recording.app, app.recording.name, keys);
 	app.must_save = true;
-	app.recording.is_on = false;
 	bind_shortcuts();
 }
 
@@ -72,7 +94,7 @@ fn String problem_with(Shortcut keys) // Temporary. Empty if it can be taken
 {
 	if (!keys.is_usable()) return "Hold Ctrl, Alt, Win or CapsLock with a letter, digit or F key";
 	String text = keys.text();
-	if (keys.is_same(app.settings.open)) return string::tformat("%s opens Sextant", text);
+	if (keys.is_same(app.settings.open)) return app.recording.is_opener ? "" : string::tformat("%s opens Sextant", text);
 	Binding* other = app.shortcuts.of_keys(keys);
 	if (other) return other.app == app.recording.app ? "" : string::tformat("%s already starts %s", text, other.name);
 	if (keys.caps) return ""; // Windows does not know these, so nobody can have one
@@ -120,6 +142,13 @@ fn void on_expand(sz at) => @pool() // Its last letter did not arrive, the other
 	foreach (c : one.keyword) if ((c & 0xC0) != 0x80) letters++;
 	for (sz i = 1; i < letters; i++) win::tap(BACKSPACE_KEY);
 	clipboard::start_pasting(app.window, win::front(), TEXT, one.text, "");
+}
+
+fn bool bind_opener() // The shortcut that opens the window. False if it could not be had
+{
+	if (!app.takes_keys) return true;
+	win::leave_shortcut(app.window, OPEN_ID);
+	return listen() && (app.settings.open.caps || win::take_shortcut(app.window, OPEN_ID, app.settings.open));
 }
 
 fn sz bind_shortcuts() // Returns how many could not be had
@@ -190,7 +219,7 @@ fn void draw_recording(Box area) // A question in the middle, over the veil (M6)
 	{
 		Binding* now = app.shortcuts.of_app(r.app);
 		String title = string::tformat("Press a shortcut for %s", r.name);
-		String detail = now ? string::tformat("It has %s now.", now.keys.text()) : "For example, hold CapsLock and press a letter.";
+		String detail = r.is_opener ? string::tformat("It has %s now.", app.settings.open.text()) : now ? string::tformat("It has %s now.", now.keys.text()) : "For example, hold CapsLock and press a letter.";
 		if (r.is_on) add_part({ .action = RECORDING, .role = TEXT, .box = { box.x + 14, box.y + 12, box.width - 28, 24 } }, r.problem.len > 0 ? r.problem : title);
 		render::text(title, { box.x + 14, box.y + 12, box.width - 28, 24 }, p.text, { .size = 14, .is_strong = true });
 		if (r.problem.len > 0)

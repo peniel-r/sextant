@@ -45,7 +45,7 @@ fn void leave_editor()
 	app.is_moved = true;
 }
 
-fn Edit* edit_of(long field) => app.view == EDIT ? &app.fields[math::clamp(field, 0L, 2L)] : &app.query; // Of a part, for screen readers
+fn Edit* edit_of(long field) => app.view == EDIT ? &app.fields[math::clamp(field, 0L, 2L)] : app.view == SETTINGS ? &app.fields[0] : &app.query; // Of a part, for screen readers
 
 fn String problem_of_keyword() // Empty if there is none
 {

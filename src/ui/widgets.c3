@@ -111,7 +111,7 @@ fn void message(Box box, String text, uint color) // Never by color alone: it ha
 
 // ---- Icons, in the middle of a box: 12 px of drawing for 16
 
-enum IconKind { SEARCH, WARNING, LINES, IMAGE, FILES, CLIPBOARD }
+enum IconKind { SEARCH, WARNING, LINES, IMAGE, FILES, CLIPBOARD, SLIDERS }
 
 fn float crisp(float value) => (math::floor(value * render::scale()) + 0.5f) / render::scale(); // The middle of a physical pixel
 
@@ -149,5 +149,12 @@ fn void draw_icon(IconKind icon, Box box, uint color)
 			render::outline({ x - 5.5f, y - 5.5f, 11, 12 }, color, 2, w);
 			render::line(x - 2, y - 6, x + 2, y - 6, color, w);
 			render::line(x - 2, y - 3, x + 2, y - 3, color, w);
+		case SLIDERS:
+			render::line(x - 6, y - 3, x - 1, y - 3, color, w);
+			render::outline({ x - 1, y - 5, 4, 4 }, color, 2, w);
+			render::line(x + 3, y - 3, x + 6, y - 3, color, w);
+			render::line(x - 6, y + 3, x - 4, y + 3, color, w);
+			render::outline({ x - 4, y + 1, 4, 4 }, color, 2, w);
+			render::line(x, y + 3, x + 6, y + 3, color, w);
 	}
 }

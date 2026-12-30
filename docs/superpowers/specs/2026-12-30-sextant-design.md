@@ -43,7 +43,7 @@ One small program instead of Flow Launcher, AutoHotkey and Ditto: it starts apps
 - **Clipboard:** text, images and lists of files, on disk in `%LOCALAPPDATA%\Sextant`, for 90 days and up to 1 GB, both adjustable. Never what carries `ExcludeClipboardContentFromMonitorProcessing`, `Clipboard Viewer Ignore`, or `CanIncludeInClipboardHistory` with 0. It is read once it has been quiet for 100 ms, because many programs change it several times for one copy. **(call)** The history is not encrypted, as Windows protects the folder of a user from others. Files are kept as paths, not as copies.
 - **Copied videos** show a still frame. Enter opens the player, Ctrl+Enter pastes the file. **(call)** Known by the end of its name.
 - **Snippets** are written in the app and found by name or keyword. Enter pastes into the app that was in front. Expanding a keyword while typing anywhere is off at first. **(call)** The editor saves when it closes, whatever closes it. A snippet without a text is not kept.
-- **Settings** are in `%APPDATA%\Sextant\settings.json`.
+- **Settings** are in `%APPDATA%\Sextant\settings.json` and have a view of their own. **(call)** A change counts and is saved at once, so there is no button to confirm. How much of the clipboard is kept is chosen from a menu of Windows (W8): stepping through the values would delete clips on the way.
 
 ## Measured before the start
 

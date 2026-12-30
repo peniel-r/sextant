@@ -7,7 +7,7 @@ A launcher for Windows 11 in C3. Read [the design](docs/superpowers/specs/2026-1
 - `./build.ps1 test` after each change, `-Filter name` for some of them.
 - `./build.ps1 check` before a commit.
 - `./build.ps1 run` starts it with settings of its own in `build/data`: no shortcut and no icon in the tray, so it does not get in the way of an installed one.
-- `--data folder --show --quiet --type text` shows it with a text typed, without taking the focus. `--view clipboard` or `snippets` begins there. Next to an installed one it neither listens to the clipboard nor to shortcuts, unless `--clipboard` or `--keys` says so. `--look light,accent=FFE600,scale=1.5` tries other settings of Windows: `light`, `dark`, `contrast`, `still`, `opaque`, `accent`, `scale`.
+- `--data folder --show --quiet --type text` shows it with a text typed, without taking the focus. `--view clipboard`, `snippets` or `settings` begins there. There, "Start with Windows" is only pretended. Next to an installed one it neither listens to the clipboard nor to shortcuts, unless `--clipboard` or `--keys` says so. `--look light,accent=FFE600,scale=1.5` tries other settings of Windows: `light`, `dark`, `contrast`, `still`, `opaque`, `accent`, `scale`.
 
 ## Never
 
@@ -24,7 +24,7 @@ A launcher for Windows 11 in C3. Read [the design](docs/superpowers/specs/2026-1
 | `src/data` | Matching, what was picked, shortcuts, settings, files, `clips.c3`, `snippets.c3`, `typing.c3` the last letters typed. Knows nothing of windows. Every change needs a test |
 | `src/look` | Colors and springs of AppDesign |
 | `src/render` | The only place that knows Direct2D. Interfaces are called by their slot; compare with the headers of the SDK |
-| `src/ui` | `app.c3` what the user does, `results.c3` files among the results, `panel.c3` shortcuts of apps, `history.c3` clips and pasting, `editor.c3` writing a snippet, `draw.c3` one frame, `widgets.c3`. `edit.c3` and `parts.c3` need no window |
+| `src/ui` | `app.c3` what the user does, `results.c3` files among the results, `panel.c3` shortcuts of apps, `history.c3` clips and pasting, `editor.c3` writing a snippet, `preferences.c3` the settings, `draw.c3` one frame, `widgets.c3`. `edit.c3` and `parts.c3` need no window |
 | `src/win` | Windows: messages, tray, the apps and their icons, `index.c3` Windows Search, `clipboard.c3` reading and pasting, `pictures.c3` images in bands so that they never fill our memory, `keyboard.c3` the hook for CapsLock and keywords, `switch.c3` finding the window of an app, UI Automation |
 
 ## Rules

@@ -76,6 +76,18 @@ fn void limits_of_the_clipboard_can_be_changed() => @pool()
 	assert(again.expands_snippets);
 }
 
+fn void settings_can_be_read_aloud() => @pool()
+{
+	test::eq(settings::days_text(0), "Off");
+	test::eq(settings::days_text(1), "1 day");
+	test::eq(settings::days_text(90), "90 days");
+	test::eq(settings::days_text(365), "1 year");
+	test::eq(settings::space_text(500), "500 MB");
+	test::eq(settings::space_text(1024), "1 GB");
+	test::eq(settings::space_text(1500), "1500 MB");
+	test::eq(settings::space_text(5120), "5 GB");
+}
+
 fn void the_alias_can_be_changed() => @pool()
 {
 	Settings s;
