@@ -26,13 +26,13 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
    A copied video shows a still frame; Enter opens the player and Ctrl+Enter pastes the file. Folders that programs fill (`build`, `node_modules`) now come last among the files.
    Not tried yet: a real password manager (only the marks they set), copying from Office or a browser, pasting into a program that runs as administrator, expanding with other keyboard layouts, and a video actually opening in the player.
 8. [x] **Finish.** Contrast theme, keyboard only, animation off, 100 to 200% scaling, README, and a zip from `release`.
-   Every view in light, dark, contrast, with a yellow and a gray accent, without animation and transparency, and at 100, 150 and 200%, with `--look`. Everything with simulated keys only, and pressing the shortcut three times while it opens. Not tried yet: switching the real settings of Windows while it runs, a second screen with another scaling, and a screen reader read aloud.
+   Every view in light, dark, contrast, with a yellow and a gray accent, without animation and transparency, and at 100, 150 and 200%, with `--look`. Everything with simulated keys only, and pressing the shortcut three times while it opens. Later also on a second screen at 150%, next to one at 100%: opened on one and then on the other, four times in one run. Not tried yet: switching the real settings of Windows while it runs, and a screen reader read aloud.
 9. [x] **Settings.** Asked for after step 8: a view of their own, from the menu of the tray icon, with Ctrl+, and by name. Changes count at once, without starting again.
 10. [x] **Everything.** If it is running, it is asked instead of Windows Search. Nothing is bundled or installed.
     Tried with a program that answers as its SDK says, also with wrong, late and no answers. And with the real one, 1.4.1.1032, in three folders. Not tried yet: the alpha of 1.5, and whole drives.
     Found on the way and fixed: next to another program that reads the clipboard, some copies were missed. And if fewer files arrived than were shown, Sextant could end or choose another file.
 11. [x] **Themes, backdrop, transparency and the color of the text**, as in Brim, but chosen in the settings. Asked for after step 10.
-    Tried over a busy background on one screen at 100%: all five backdrops, switched while it was open and after closing it, and with a contrast theme and without transparency, both with `--look`. Not tried yet: Windows before 11 22H2, and all 21 themes by eye; a test measures the contrast of each.
+    Tried over a busy background on two screens, at 100% and 150%: all five backdrops, switched while it was open and after closing it, and with a contrast theme and without transparency, both with `--look`. Not tried yet: Windows before 11 22H2, and all 21 themes by eye; a test measures the contrast of each.
 
 ## Budgets that `check` enforces
 
