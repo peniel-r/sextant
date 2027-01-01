@@ -75,7 +75,7 @@ For files: Windows Search, because an index of our own does not fit. Drive C: ha
 
 ## Build and release
 
-As in Almanac: `project.json` describes the build and has the version, `build.ps1` is the one command, `check` runs tests, AddressSanitizer and budgets. `publish` asks a person to type the version. No GitHub Actions.
+As in Almanac: `project.json` describes the build and has the version, `build.ps1` is the one command, `check` runs tests, AddressSanitizer and budgets, `publish` creates the release on GitHub. No GitHub Actions.
 
 ## Budgets
 

@@ -11,7 +11,7 @@ A launcher for Windows 11 in C3. Read [the design](docs/superpowers/specs/2026-1
 
 ## Never
 
-- Commit, push, make a repository on GitHub or publish a release without being asked. Only a person runs `publish`.
+- Commit, push, make a repository on GitHub or publish a release without being asked.
 - Add GitHub Actions or another hosted build.
 - Raise a budget, disable a warning or skip a check to make something pass.
 - Keep what a program has marked as private on the clipboard.

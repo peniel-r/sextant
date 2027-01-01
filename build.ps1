@@ -11,7 +11,7 @@
     check    test, asan and bench: run this before a commit
     release  Write the zip and its SHA-256 to dist. Publishes nothing
     install  release, and copy it to %LOCALAPPDATA%\Programs\sextant with a Start menu entry
-    publish  Publish the release on GitHub, after a person has typed its version
+    publish  Publish the release on GitHub
 .PARAMETER Filter
     With test or asan: only the tests whose name contains this
 .EXAMPLE
