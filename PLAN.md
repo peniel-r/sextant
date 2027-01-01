@@ -33,6 +33,8 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
     Found on the way and fixed: next to another program that reads the clipboard, some copies were missed. And if fewer files arrived than were shown, Sextant could end or choose another file.
 11. [x] **Themes, backdrop, transparency and the color of the text**, as in Brim, but chosen in the settings. Asked for after step 10.
     Tried over a busy background on two screens, at 100% and 150%: all five backdrops, switched while it was open and after closing it, and with a contrast theme and without transparency, both with `--look`. Not tried yet: Windows before 11 22H2, and all 21 themes by eye; a test measures the contrast of each.
+12. [x] **Web search.** After the local results, first if there are none, or alone with `?` in front. It opens in the browser, so Sextant itself still uses no network. The engine is a setting, and can be off.
+    Tried with simulated keys: results that arrive late, every view with `?`, turned off, light with a yellow accent at 150%, dark with a gray one at 100%, and contrast at 200%. Not tried yet: a screen reader read aloud, and the menu of the engines with a mouse.
 
 ## Budgets that `check` enforces
 

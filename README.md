@@ -20,6 +20,7 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 
 - **Finds apps** from the Start menu and Microsoft Store — by fuzzy match, initials (`vsc`), or without accents — and learns what you pick for each query.
 - **Finds files and folders** through the Windows Search index, or automatically through [Everything](https://www.voidtools.com) when it is running for instant whole-drive results. Drag any file result straight into another app.
+- **Web search fallback** opens your query in your default browser with a selectable search engine (DuckDuckGo by default, plus Google, Brave Search, Bing, Kagi, Startpage, Wikipedia, GitHub, YouTube, or Off) — automatically first when nothing local matches, or web-only with `?`.
 - **Global shortcuts for apps**, including <kbd>CapsLock</kbd> combinations. Pressing an app's shortcut focuses its window if it is already open, or launches it.
 - **Clipboard history** for text, images, videos (still-frame preview), and file lists — kept locally for 90 days or up to 1 GB by default, with split-pane previews.
 - **Snippets** for reusable text blocks, searchable by name or keyword, with optional live keyword expansion as you type in any app.
@@ -42,6 +43,7 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Tab</kbd> | Move selection through results |
 | <kbd>Enter</kbd> | Launch app, open file/video, paste clip or snippet, or change setting |
 | `f` + <kbd>Space</kbd> | Search files and folders only (alias customizable in Settings) |
+| `?` + query | Search the web only with your chosen search engine |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Open the App Shortcuts panel (<kbd>Enter</kbd> records a shortcut for the selected app) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Open Settings (<kbd>←</kbd> and <kbd>→</kbd> cycle themes, backdrops, transparency, and text color live) |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>Ctrl</kbd>+<kbd>E</kbd> | In Snippets: create a new snippet or edit the selected one |
@@ -72,6 +74,7 @@ All interface symbols are drawn procedurally in Direct2D (`src/ui/widgets.c3`, `
 | <img src="docs/icons/clipboard.svg" width="24" height="24" alt="Clipboard"> | `CLIPBOARD` | [`docs/icons/clipboard.svg`](docs/icons/clipboard.svg) | Built-in **Clipboard history** command row in the launcher |
 | <img src="docs/icons/lines.svg" width="24" height="24" alt="Text and snippets"> | `LINES` | [`docs/icons/lines.svg`](docs/icons/lines.svg) | Built-in **Snippets** command row, snippet entries, and copied plain-text clips |
 | <img src="docs/icons/sliders.svg" width="24" height="24" alt="Settings"> | `SLIDERS` | [`docs/icons/sliders.svg`](docs/icons/sliders.svg) | Built-in **Sextant settings** command row |
+| <img src="docs/icons/globe.svg" width="24" height="24" alt="Web search"> | `GLOBE` | [`docs/icons/globe.svg`](docs/icons/globe.svg) | Web search fallback and `?` web-only result row |
 | <img src="docs/icons/image.svg" width="24" height="24" alt="Image clip"> | `IMAGE` | [`docs/icons/image.svg`](docs/icons/image.svg) | Copied bitmap/screenshot entries in Clipboard history |
 | <img src="docs/icons/files.svg" width="24" height="24" alt="Files clip"> | `FILES` | [`docs/icons/files.svg`](docs/icons/files.svg) | Copied file, folder, and video entries in Clipboard history |
 | <img src="docs/icons/warning.svg" width="24" height="24" alt="Warning"> | `WARNING` | [`docs/icons/warning.svg`](docs/icons/warning.svg) | Inline shortcut conflict, keyword validation, and status alerts (paired with text, never color alone) |
@@ -98,7 +101,7 @@ Press <kbd>Ctrl</kbd>+<kbd>,</kbd>, search `sextant settings`, or right-click th
 - **Theme**: 21 compiled-in palettes (`As Windows`, `Dark blue`, `Light gray`, `Nord`, `Catppuccin` Latte/Frappé/Macchiato/Mocha, `Aurora`, `Capsules`, `Confetti`, `Dock`, `Ember`, `Frost`, `Graphite`, `Grove`, `Lagoon`, `Neon`, `Parchment`, `Phosphor`, `Sakura`).
 - **Backdrop** (`From the theme`, `None`, `Acrylic`, `Glass`, `Mica`, `Mica, stronger`), **Transparency** (`0%`–`100%`), and **Text** (`From the theme`, `Dark`, `Light` for translucent glass over bright or dark wallpapers).
 - **Clipboard retention** (`7 days` to `365 days`, or `Nothing`) and **Space limit** (`100 MB` to `5 GB`).
-- **Expand snippets while typing** and **Word for files only** (default `f`).
+- **Expand snippets while typing**, **Search the web with** (`DuckDuckGo`, `Google`, `Brave Search`, `Bing`, `Kagi`, `Startpage`, `Wikipedia`, `GitHub`, `YouTube`, or `Off`), and **Word for files only** (default `f`).
 
 > [!TIP]
 > **Missing a file or hotkey?**

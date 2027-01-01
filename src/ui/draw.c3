@@ -129,13 +129,13 @@ fn void draw_middle(Box box)
 fn void draw_list(Box box)
 {
 	Palette* p = &app.look.palette;
-	if (app.found.len() == 0)
+	if (app.found.len() == 0) @pool()
 	{
 		String text = nothing_text();
 		add_part({ .role = TEXT, .box = box }, text);
 		render::text(text, box, p.muted, { .is_centered = true });
 		return;
-	}
+	};
 	Box inside = { box.x, box.y + 6, box.width, box.height - 10 };
 	bool is_sliding = app.slide.value != 0;
 	if (is_sliding) render::layer(inside, 1 - math::abs(app.slide.value) / VIEW_WAY);
@@ -158,7 +158,12 @@ fn String nothing_text() // Why there is no result
 	bool is_typed = app.query.str().trim().len > 0;
 	if (app.view == CLIPBOARD) return is_typed ? "Nothing found" : keeps_clips() ? "What you copy from now on appears here" : "The clipboard history is turned off in the settings";
 	if (app.view == SNIPPETS) return is_typed ? "Nothing found" : "No snippets yet. Ctrl+N writes one";
-	Query q = query::read(app.query.str(), app.view == SEARCH ? app.settings.files_alias() : "");
+	Query q = query_now();
+	if (q.scope == WEB)
+	{
+		return app.settings.web == OFF ? "Web search is turned off in the settings"
+			: string::tformat("Type what to search for on %s", query::ENGINE_NAMES[app.settings.web.ordinal]);
+	}
 	if (q.scope == ALL && !app.has_apps) return "Reading the apps…";
 	if (app.wanted.len > 0 && app.is_finding) return "Searching…";
 	if (app.wanted.len > 0 && app.is_index_broken) return "Windows Search does not answer, so files cannot be found";
@@ -166,19 +171,23 @@ fn String nothing_text() // Why there is no result
 	return q.text.len > 0 ? "Nothing found" : "No apps found";
 }
 
-fn void draw_our_row(Box box, sz i) => @pool() // A clip or a snippet
+fn void draw_our_row(Box box, sz i) => @pool() // A clip, a snippet or a search on the web
 {
 	Palette* p = &app.look.palette;
 	Clip* clip = clip_at(i);
 	Snippet* snippet = snippet_at(i);
+	bool is_web = is_web_at(i);
 	bool is_current = i == app.current;
-	String name = clip ? clip.title() : snippet.name;
+	String name = is_web
+		? string::tformat("Search %s for “%s”", query::ENGINE_NAMES[app.settings.web.ordinal], query_now().text)
+		: clip ? clip.title() : snippet.name;
 	ulong id = add_part({ .action = RESULT, .value = i, .role = ITEM, .box = box, .is_on = is_current, .takes_focus = true }, name);
 	plate(id, box, 6, ROW, is_current);
 	uint muted = is_current ? p.on_accent : p.muted;
-	draw_icon(clip ? (clip.kind == IMAGE ? IconKind.IMAGE : clip.kind == FILES ? IconKind.FILES : IconKind.LINES) : IconKind.LINES, { box.x + 8, box.y + 8, ICON, ICON }, muted);
+	IconKind icon = is_web ? IconKind.GLOBE : clip ? (clip.kind == IMAGE ? IconKind.IMAGE : clip.kind == FILES ? IconKind.FILES : IconKind.LINES) : IconKind.LINES;
+	draw_icon(icon, { box.x + 8, box.y + 8, ICON, ICON }, muted);
 	float right = box.right() - 12;
-	if (app.view == SEARCH) right = detail("Snippet", right, box, muted) - 16;
+	if (app.view == SEARCH) right = detail(is_web ? "Web" : "Snippet", right, box, muted) - 16;
 	if (snippet && snippet.keyword.len > 0) right = detail(snippet.keyword, right, box, muted) - 16;
 	float x = box.x + 52;
 	render::text(name, { x, box.y, right - x, box.height }, is_current ? p.on_accent : p.text, { .size = 14 });
@@ -186,7 +195,7 @@ fn void draw_our_row(Box box, sz i) => @pool() // A clip or a snippet
 
 fn void draw_row(Box box, sz i) => @pool()
 {
-	if (clip_at(i) || snippet_at(i))
+	if (clip_at(i) || snippet_at(i) || is_web_at(i))
 	{
 		draw_our_row(box, i);
 		return;

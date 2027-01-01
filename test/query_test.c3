@@ -106,3 +106,62 @@ fn void the_alias_can_be_changed() => @pool()
 	s.read(`{"files": ""}`);
 	test::eq(s.files_alias(), "");
 }
+
+fn void a_question_mark_wants_only_the_web()
+{
+	Query q = query::read("?  c3 language ", "f");
+	test::eq(q.scope, Scope.WEB);
+	test::eq(q.text, "c3 language");
+	test::eq(query::read("?rust", "f").scope, Scope.WEB);
+	test::eq(query::read("?rust", "f").text, "rust");
+	test::eq(query::read("  ? ", "f").scope, Scope.WEB);
+	test::eq(query::read("  ? ", "f").text, "");
+	test::eq(query::read("what?", "f").scope, Scope.ALL);
+	test::eq(query::read("f ?notes", "f").scope, Scope.FILES);
+}
+
+fn void makes_urls_for_search_engines() => @pool()
+{
+	test::eq(query::web_url(DUCKDUCKGO, " c3 lang "), "https://duckduckgo.com/?q=c3%20lang");
+	test::eq(query::web_url(GOOGLE, "C++ & C# 100%"), "https://www.google.com/search?q=C%2B%2B%20%26%20C%23%20100%25");
+	test::eq(query::web_url(BRAVE, "a/b?c=1#top"), "https://search.brave.com/search?q=a%2Fb%3Fc%3D1%23top");
+	test::eq(query::web_url(WIKIPEDIA, "日本語"), "https://en.wikipedia.org/w/index.php?search=%E6%97%A5%E6%9C%AC%E8%AA%9E");
+	test::eq(query::web_url(OFF, "c3"), "");
+	test::eq(query::web_url(DUCKDUCKGO, "   "), "");
+	foreach (int i, id : query::ENGINE_IDS)
+	{
+		test::eq(query::engine_named(id), i);
+		SearchEngine engine = (SearchEngine)i;
+		String url = query::web_url(engine, "sextant");
+		if (engine == OFF) { test::eq(url, ""); } else { assert(url.starts_with("https://") && url.ends_with("sextant")); }
+	}
+	test::eq(query::engine_named("altavista"), -1);
+
+	char[3000] many; // Never too long for Windows, and never cut inside a character
+	for (sz i = 0; i < many.len; i += 3)
+	{
+		many[i] = 0xE6;
+		many[i + 1] = 0x97;
+		many[i + 2] = 0xA5;
+	}
+	String capped = query::web_url(GOOGLE, (String)many[..]);
+	assert(capped.len > 1000 && capped.len <= 2000);
+	assert(capped.ends_with("%E6%97%A5"));
+}
+
+fn void the_search_engine_can_be_changed() => @pool()
+{
+	Settings s;
+	s.read("{}");
+	test::eq(s.web, SearchEngine.DUCKDUCKGO);
+	foreach (int i, id : query::ENGINE_IDS)
+	{
+		s.read(string::tformat(`{"web": "%s"}`, id));
+		Settings again;
+		again.read(s.write());
+		test::eq(again.web, (SearchEngine)i);
+	}
+	s.read(`{"web": "brave"}`);
+	foreach (bad : (String[]) { `{"web": "altavista"}`, `{"web": 4}`, `{"web": null}` }) s.read(bad);
+	test::eq(s.web, SearchEngine.BRAVE);
+}

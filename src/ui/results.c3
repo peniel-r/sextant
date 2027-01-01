@@ -119,12 +119,20 @@ fn App* app_at(sz row)
 	return row >= 0 && row < app.found.len() && app.found[row].kind == APP ? app.apps.get_ref(app.found[row].at) : null;
 }
 
+// Only the search itself knows the word for files and the question mark. Elsewhere they are text like any other
+fn Query query_now() => app.view == SEARCH ? query::read(app.query.str(), app.settings.files_alias()) : { ALL, app.query.str().trim() };
+
+fn bool is_waiting() => (!app.has_apps && app.is_reading) || (app.wanted.len > 0 && app.is_finding); // For apps or files
+
+fn bool is_web_at(sz row) => row >= 0 && row < app.found.len() && app.found[row].kind == WEB;
+
 fn String place_at(sz row) // Temporary. The same for the same thing, whatever its row
 {
 	if (File* file = file_at(row)) return file.path.tcopy();
 	if (App* one = app_at(row)) return shell::place_of_app(one.id);
 	if (Clip* clip = clip_at(row)) return string::tformat("clip:%d", clip.id);
 	if (snippet_at(row)) return string::tformat("snippet:%d", app.found[row].at);
+	if (is_web_at(row)) return "web";
 	return "";
 }
 
@@ -149,4 +157,17 @@ fn void learn(File* file) => @pool()
 {
 	app.picks.add(query::read(app.query.str(), app.settings.files_alias()).text, file.pick());
 	app.has_picked = true;
+}
+
+fn void open_web() => @pool()
+{
+	String url = query::web_url(app.settings.web, query_now().text);
+	if (url.len == 0) return;
+	if (shell::open_url(url))
+	{
+		report("");
+		close();
+		return;
+	}
+	report("Windows could not open your browser");
 }

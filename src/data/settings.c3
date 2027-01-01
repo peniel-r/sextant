@@ -1,12 +1,13 @@
 // %APPDATA%\Sextant\settings.json. "Start with Windows" is not in it: Windows itself remembers that.
 module sextant::settings;
-import sextant::files, sextant::json, sextant::keys, sextant::look, std::io;
+import sextant::files, sextant::json, sextant::keys, sextant::look, sextant::query, std::io;
 
 struct Settings
 {
 	Shortcut open; // The shortcut that opens the window
 	char[16] files_letters; // "f" and a space search only files. Empty: nothing does
 	sz files_length;
+	SearchEngine web;
 	bool is_ready;
 	long clipboard_days; // How long clips are kept. 0: none are
 	long clipboard_mb;   // And how much of them
@@ -61,6 +62,12 @@ fn void Settings.read_members(&self, String text)
 					if (try open) self.open = open;
 				}
 			case "files": if (try value) self.set_files_alias(value);
+			case "web":
+				if (try value)
+				{
+					int engine = query::engine_named(value);
+					if (engine >= 0) self.web = (SearchEngine)engine;
+				}
 			case "clipboard_days": read_number(member.value, 3650, &self.clipboard_days);
 			case "clipboard_mb": read_number(member.value, 100000, &self.clipboard_mb);
 			case "expand_snippets": if (member.value == "true" || member.value == "false") self.expands_snippets = member.value == "true";
@@ -96,6 +103,7 @@ fn String Settings.write(&self) // Temporary
 	out.tinit();
 	out.appendf("{\n  \"open\": \"%s\",\n  \"files\": ", self.open.text());
 	json::write_string(&out, self.files_alias());
+	out.appendf(",\n  \"web\": \"%s\"", query::ENGINE_IDS[self.web.ordinal]);
 	out.appendf(",\n  \"clipboard_days\": %d,\n  \"clipboard_mb\": %d,\n  \"expand_snippets\": %s", self.clipboard_days, self.clipboard_mb, self.expands_snippets ? "true" : "false");
 	Taste* taste = &self.taste;
 	out.appendf(",\n  \"theme\": \"%s\",\n  \"backdrop\": \"%s\",\n  \"text\": \"%s\",\n  \"transparency\": ",

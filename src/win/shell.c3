@@ -293,6 +293,11 @@ fn bool open_file(String path) => @pool() // With the program that Windows has f
 	return start(path, query::folder_of(path, path.len));
 }
 
+fn bool open_url(String url) => @pool() // In the browser that the user has chosen in Windows
+{
+	return start(url, "");
+}
+
 fn bool start(String place, String folder) @private
 {
 	const uint ANY_PROCESS = 0xFFFFFFFF;

@@ -1,11 +1,11 @@
 // The settings: a row for each. What is changed counts at once and is saved, so there is nothing to confirm.
 module sextant::app;
-import sextant::clipboard, sextant::files, sextant::look, sextant::render, sextant::settings, sextant::ui, sextant::win, std::math;
+import sextant::clipboard, sextant::files, sextant::look, sextant::query, sextant::render, sextant::settings, sextant::ui, sextant::win, std::math;
 
-enum Setting { OPENER, START, THEME, BACKDROP, TRANSPARENCY, TEXT_COLOR, DAYS, SPACE, EXPAND, ALIAS }
+enum Setting { OPENER, START, THEME, BACKDROP, TRANSPARENCY, TEXT_COLOR, DAYS, SPACE, EXPAND, WEB, ALIAS }
 
 const int SETTING_COUNT = (int)Setting::len;
-const float SETTING_ROW = 38; // A little less than in a list, so that all of them can be seen
+const float SETTING_ROW = 38; // A little less than in a list, so that nearly all of them can be seen
 const float KNOB_WAY = 20; // Of a switch
 const long[*] DAYS_TO_CHOOSE = { 7, 30, 90, 365, 0 };
 const long[*] SPACE_TO_CHOOSE = { 100, 500, 1024, 5120 }; // MB
@@ -21,12 +21,14 @@ const String[2][SETTING_COUNT] SETTING_TEXTS = {
 	{ "Keep what you copy", "What is older is deleted. What is marked as private is never kept" },
 	{ "Space for what you copy", "When it is full, the oldest is deleted" },
 	{ "Expand snippets while typing", "A keyword typed in any app becomes its text. For that, Sextant has to see every key" },
+	{ "Search the web with", "Opens in your browser. ? in front searches only the web" },
 	{ "Word for files only", "With it and a space in front, only files and folders are found. Empty: none" },
 };
 
 fn void enter_settings()
 {
 	app.setting = OPENER;
+	app.scroll.set(0);
 	app.is_moved = true;
 	app.fields[0].init(app.settings.files_alias());
 	foreach (i, &knob : app.knobs) knob.set(is_on(i == 0 ? Setting.START : Setting.EXPAND) ? KNOB_WAY : 0);
@@ -35,6 +37,8 @@ fn void enter_settings()
 fn bool is_switch(Setting setting) => setting == START || setting == EXPAND;
 
 fn bool is_of_look(Setting setting) => setting == THEME || setting == BACKDROP || setting == TRANSPARENCY || setting == TEXT_COLOR;
+
+fn bool is_stepped(Setting setting) => is_of_look(setting) || setting == WEB;
 
 fn bool is_on(Setting setting)
 {
@@ -50,6 +54,7 @@ fn String value_of(Setting setting) // Temporary
 		case DAYS: return settings::days_text(keeps_clips() ? app.settings.clipboard_days : 0);
 		case SPACE: return settings::space_text(app.settings.clipboard_mb);
 		case ALIAS: return app.settings.files_alias();
+		case WEB: return query::ENGINE_NAMES[app.settings.web.ordinal];
 		case THEME: return look::THEMES[app.settings.taste.theme].name;
 		case BACKDROP: return look::BACKDROP_NAMES[app.settings.taste.backdrop.ordinal];
 		case TRANSPARENCY: return settings::transparency_text(app.settings.taste.transparency);
@@ -61,6 +66,7 @@ fn String value_of(Setting setting) // Temporary
 fn void change(Setting setting)
 {
 	app.setting = setting;
+	scroll_to_setting(setting);
 	app.is_dirty = true;
 	report("");
 	switch (setting)
@@ -83,7 +89,8 @@ fn void change(Setting setting)
 		case TRANSPARENCY:
 		case TEXT_COLOR:
 		case DAYS:
-		case SPACE: app.wants_choice = true; // A menu waits for the user, and a message of Windows must not
+		case SPACE:
+		case WEB: app.wants_choice = true; // A menu waits for the user, and a message of Windows must not
 		case ALIAS: app.fields[0].select_all();
 	}
 }
@@ -113,6 +120,10 @@ fn String[] choices(Setting setting, sz* now) // Temporary. And which of them it
 			texts = mem::talloc_array(String, look::TEXT_NAMES.len);
 			foreach (i, name : look::TEXT_NAMES) texts[i] = name;
 			*now = taste.text.ordinal;
+		case WEB:
+			texts = mem::talloc_array(String, query::ENGINE_NAMES.len);
+			foreach (i, name : query::ENGINE_NAMES) texts[i] = name;
+			*now = app.settings.web.ordinal;
 		case TRANSPARENCY:
 			texts = mem::talloc_array(String, TRANSPARENCY_TO_CHOOSE.len);
 			foreach (i, value : TRANSPARENCY_TO_CHOOSE)
@@ -147,11 +158,13 @@ fn void take_choice(Setting setting, sz chosen)
 		case BACKDROP: taste.backdrop = (Backdrop)(int)chosen;
 		case TEXT_COLOR: taste.text = (TextColor)(int)chosen;
 		case TRANSPARENCY: taste.transparency = TRANSPARENCY_TO_CHOOSE[chosen];
+		case WEB: app.settings.web = (SearchEngine)(int)chosen;
 		case DAYS: app.settings.clipboard_days = DAYS_TO_CHOOSE[chosen];
 		default: app.settings.clipboard_mb = SPACE_TO_CHOOSE[chosen];
 	}
 	app.is_dirty = true;
 	settings_changed();
+	if (setting == WEB) return;
 	if (is_of_look(setting))
 	{
 		if (on_look_changed()) win::set_backdrop(app.window, &app.look);
@@ -169,6 +182,7 @@ fn void choose_value() => @pool() // With a menu of Windows (W8). Stepping throu
 	String[] texts = choices(app.setting, &now);
 	float scale = render::scale();
 	Box row = setting_box(app.setting);
+	row.y += app.scroll.value - app.scroll.target; // Where it will be, if it is still on its way
 	sz chosen = win::choose(app.window, texts, now, (int)((row.right() - 12) * scale), (int)((row.bottom() - 8) * scale));
 	app.is_dirty = true;
 	if (chosen >= 0 && chosen != now) take_choice(app.setting, chosen);
@@ -226,7 +240,7 @@ fn bool on_setting_key(win::Key key, bool control, bool shift)
 		case PAGE_DOWN: at = SETTING_COUNT - 1;
 		case LEFT:
 		case RIGHT:
-			if (is_of_look(app.setting))
+			if (is_stepped(app.setting))
 			{
 				if (app.is_moved) step_value(key == LEFT ? -1 : 1);
 				app.is_moved = true;
@@ -237,19 +251,39 @@ fn bool on_setting_key(win::Key key, bool control, bool shift)
 	}
 	if (app.is_moved) app.setting = (Setting)((at + SETTING_COUNT) % SETTING_COUNT);
 	app.is_moved = true;
+	scroll_to_setting(app.setting);
 	if (app.setting == ALIAS) app.fields[0].select_all();
 	return true;
 }
 
 // ---- Drawing
 
-fn Box setting_box(Setting setting) => { 6, HEADER + 6 + (float)setting.ordinal * (SETTING_ROW + GAP), WIDTH - 12, SETTING_ROW };
+fn void scroll_to_setting(Setting setting)
+{
+	float top = (float)setting.ordinal * (SETTING_ROW + GAP);
+	float to = app.scroll.target;
+	float room = LIST - 10;
+	if (top < to) to = top;
+	if (top + SETTING_ROW > to + room) to = top + SETTING_ROW - room;
+	scroll_to(to);
+}
+
+fn Box setting_box(Setting setting) => { 6, HEADER + 6 + (float)setting.ordinal * (SETTING_ROW + GAP) - app.scroll.value, WIDTH - 12, SETTING_ROW };
 
 fn void draw_settings(Box box)
 {
+	Box inside = { box.x, box.y + 6, box.width, box.height - 10 };
 	bool is_sliding = app.slide.value != 0;
-	if (is_sliding) render::layer(box, 1 - math::abs(app.slide.value) / VIEW_WAY);
-	for (int i = 0; i < SETTING_COUNT; i++) draw_setting((Setting)i);
+	if (is_sliding) render::layer(inside, 1 - math::abs(app.slide.value) / VIEW_WAY);
+	render::clip(inside);
+	app.clip = inside;
+	for (int i = 0; i < SETTING_COUNT; i++)
+	{
+		Box row = setting_box((Setting)i);
+		if (row.bottom() >= inside.y && row.y <= inside.bottom()) draw_setting((Setting)i);
+	}
+	app.clip = {};
+	render::unclip();
 	if (is_sliding) render::unlayer();
 }
 

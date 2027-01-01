@@ -15,7 +15,7 @@ const float HEIGHT = HEADER + LIST + FOOTER;
 const int ICON = 32;
 const sz MOST = 60; // Results
 
-enum FoundKind { APP, FILE, CLIP, SNIPPET }
+enum FoundKind { APP, FILE, CLIP, SNIPPET, WEB }
 
 struct Found
 {
@@ -340,17 +340,17 @@ fn void search()
 {
 	app.found.clear();
 	app.current = 0;
-	app.scroll.set(0);
+	if (app.view != SETTINGS) app.scroll.set(0); // Apps may arrive while the settings are shown
 	app.is_dirty = true;
 	bool is_search = app.view == SEARCH;
-	Query q = query::read(app.query.str(), is_search ? app.settings.files_alias() : "");
+	Query q = query_now();
 	String typed = q.text;
 	Name wanted = match::prepare(typed);
-	find_files(is_search ? typed : "");
+	find_files(is_search && q.scope != WEB ? typed : "");
 	@pool()
 	{
 		String small = typed.to_lower_tcopy();
-		if (is_search) add_found_files(&q, small);
+		if (is_search && q.scope != WEB) add_found_files(&q, small);
 		if (app.view == CLIPBOARD) add_found_clips(&wanted);
 		if (app.view == SNIPPETS || (is_search && q.scope == ALL && typed.len > 0)) add_found_snippets(&wanted);
 		bool has_apps = app.view == SHORTCUTS || (is_search && q.scope == ALL);
@@ -376,7 +376,11 @@ fn void search()
 		}
 	};
 	sort::quicksort(app.found.array_view(), &compare_found);
-	while (app.view == SEARCH && app.found.len() > MOST) (void)app.found.pop();
+	bool is_early = q.scope == ALL && app.found.len() == 0 && is_waiting(); // It would be the first, until something arrives and takes its place
+	bool has_web = is_search && app.settings.web != OFF && typed.len > 0 && q.scope != FILES && !is_early;
+	sz limit = has_web ? MOST - 1 : MOST;
+	while (is_search && app.found.len() > limit) (void)app.found.pop();
+	if (has_web) app.found.push({ .kind = WEB, .group = 3 });
 }
 
 fn int compare_found(Found a, Found b) // The lists are in a good order already, so the place in them decides at last
@@ -424,7 +428,8 @@ fn void choose(sz row)
 
 fn void scroll_to(float target)
 {
-	float most = math::max(0.0f, (float)app.found.len() * (ROW + GAP) - (LIST - 10));
+	float content = app.view == SETTINGS ? (float)SETTING_COUNT * (SETTING_ROW + GAP) - GAP : (float)app.found.len() * (ROW + GAP);
+	float most = math::max(0.0f, content - (LIST - 10));
 	target = math::clamp(target, 0.0f, most);
 	app.scroll.aim(target, look::seconds_for(target - app.scroll.value, app.look.is_animated));
 	app.is_dirty = true;
@@ -432,6 +437,11 @@ fn void scroll_to(float target)
 
 fn void run(sz row)
 {
+	if (is_web_at(row))
+	{
+		open_web();
+		return;
+	}
 	if (Clip* clip = clip_at(row))
 	{
 		if (clip.is_video()) { open_clip(clip); } else { paste(row); }
@@ -627,7 +637,7 @@ fn void on_wheel(float lines)
 		app.is_dirty = true;
 		return;
 	}
-	if (!app.recording.is_on) scroll_to(app.scroll.target - lines * 3 * (ROW + GAP));
+	if (!app.recording.is_on) scroll_to(app.scroll.target - lines * 3 * ((app.view == SETTINGS ? SETTING_ROW : ROW) + GAP));
 }
 
 fn void on_text(String text)
