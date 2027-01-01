@@ -306,7 +306,8 @@ fn void draw_setting(Setting setting) => @pool()
 	if (has_focus) render::outline(box, p.accent, 6, 2);
 	IconKind icon = SETTING_ICONS[setting.ordinal];
 	// Without the files, all of them go without: one that we can draw ourselves would look lost
-	if (glyph_of(icon, IN_ROW, p.text).picture) draw_icon(icon, { box.x + 8, box.y, ICON, box.height }, p.text, IN_ROW);
+	uint color = has_focus ? p.text : p.icon; // On a row with a tint of the accent, the accent could not be seen well enough (W4)
+	if (glyph_of(icon, IN_ROW, color).picture) draw_icon(icon, { box.x + 8, box.y, ICON, box.height }, color, IN_ROW);
 	render::text(name, { box.x + 52, box.y, box.width - 212, 20 }, p.text, { .size = 14 });
 	render::text(about, { box.x + 52, box.y + 18, box.width - 212, 18 }, p.muted, { .size = 12 });
 	float right = box.right() - 12;

@@ -53,7 +53,7 @@ fn void draw_header(Box box)
 		case EDIT: draw_line_field(NAME, well, "Name", "Name of the snippet");
 		case SETTINGS:
 			add_part({ .role = TEXT, .box = well }, "Settings");
-			draw_icon(SLIDERS, { box.x + 18, box.y, 24, box.height }, app.look.palette.muted);
+			draw_icon(SLIDERS, { box.x + 18, box.y, 24, box.height }, app.look.palette.icon);
 			render::text("Settings", { box.x + 48, well.y, well.width - 38, well.height }, app.look.palette.text, { .size = 16, .is_strong = true });
 		default: draw_query(box);
 	}
@@ -64,7 +64,7 @@ fn void draw_query(Box box) // On the surface of the list, without a well of its
 {
 	Palette* p = &app.look.palette;
 	add_part({ .action = FIELD, .role = FIELD, .box = { box.x, box.y, box.width, box.height - hair() }, .takes_focus = true }, "Search");
-	draw_icon(SEARCH, { box.x + 18, box.y, 24, box.height }, p.muted);
+	draw_icon(SEARCH, { box.x + 18, box.y, 24, box.height }, p.icon);
 
 	draw_line(&app.query, { box.x + 48, box.y + 12, box.width - 62, box.height - 24 }, hint_of(app.view), p, true);
 }
@@ -186,7 +186,7 @@ fn void draw_our_row(Box box, sz i) => @pool() // A clip, a snippet or a search 
 	plate(id, box, 6, ROW, is_current);
 	uint muted = is_current ? p.on_accent : p.muted;
 	IconKind icon = is_web ? IconKind.GLOBE : clip ? icon_of_clip(clip) : IconKind.SNIPPET;
-	draw_icon(icon, { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.on_accent : p.text, IN_ROW);
+	draw_icon(icon, { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.on_accent : p.icon, IN_ROW);
 	float right = box.right() - 12;
 	if (app.view == SEARCH) right = detail(is_web ? "Web" : "Snippet", right, box, muted) - 16;
 	if (snippet && snippet.keyword.len > 0) right = detail(snippet.keyword, right, box, muted) - 16;
@@ -213,7 +213,7 @@ fn void draw_row(Box box, sz i) => @pool()
 	uint muted = is_current ? p.on_accent : p.muted;
 	if (picture) draw_picture(picture, one ? &one.tone : &file.tone, { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.accent : p.pastel, muted);
 	bool is_own = one && one.id.starts_with(OWN);
-	if (is_own) draw_icon(icon_of(view_of(one.id)), { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.on_accent : p.text, IN_ROW);
+	if (is_own) draw_icon(icon_of(view_of(one.id)), { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.on_accent : p.icon, IN_ROW);
 	float right = box.right() - 12;
 	if (app.view == SEARCH) right = detail(is_own ? "Sextant" : one ? "App" : file.is_folder ? "Folder" : "File", right, box, muted) - 16;
 	Binding* binding = one ? app.shortcuts.of_app(one.id) : null;

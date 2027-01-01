@@ -66,7 +66,7 @@ Apps and files show their own icons. Everything else has symbolic ones, drawn fr
 
 ### Symbolic Icons
 
-The symbolic icons are SVG files of KDE's [Oxygen](https://invent.kde.org/frameworks/oxygen-icons), in [`icons/oxygen`](icons/oxygen/NOTICE.md) beside `sextant.exe`. Direct2D draws each one in the color of the text, from the drawing nearest to the physical size (`16`, `22`, `24` or `32 px`), and only at whole multiples, so its lines stay sharp. You can replace any of the files.
+The symbolic icons are SVG files of KDE's [Oxygen](https://invent.kde.org/frameworks/oxygen-icons), in [`icons/oxygen`](icons/oxygen/NOTICE.md) beside `sextant.exe`. Direct2D draws each one in the accent color of the theme, or of Windows if the theme is **As Windows**, from the drawing nearest to the physical size (`16`, `22`, `24` or `32 px`), and only at whole multiples, so its lines stay sharp. You can replace any of the files.
 
 | Icon | Where It Appears |
 | --- | --- |

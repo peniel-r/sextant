@@ -64,7 +64,7 @@ fn int theme_named(String id) // -1: there is none
 	return -1;
 }
 
-fn uint seen_on(uint color, uint ink, uint[] surfaces, float least) @local // Darker or lighter until it can be read on all of them (W4)
+fn uint seen_on(uint color, uint ink, uint[] surfaces, float least) @private // Darker or lighter until it can be read on all of them (W4)
 {
 	for (int i = 0; i < 40; i++)
 	{
@@ -94,6 +94,7 @@ fn Palette palette_of(Colors* c)
 	p.negative = seen_on(c.red, p.ink, &surfaces, 4.5f);
 	p.accent = seen_on(c.accent, p.ink, surfaces[:1], 3);
 	p.on_accent = readable_on(p.accent);
+	p.icon = seen_on(p.accent, p.ink, surfaces[:1], 4.5f);
 	return p;
 }
 
@@ -139,5 +140,7 @@ fn Palette Palette.with_text(self, TextColor text, Glass* glass)
 	self.muted = is_light ? 0xFFD6D6D6 : 0xFF383838;
 	self.ink = is_light ? 0xFFFFFFFF : 0xFF000000;
 	self.hairline = with_opacity(self.text, 0.20f);
+	uint[1] behind = { is_light ? 0xFF1A1A1A : 0xFFFFFFFF }; // Light text was chosen for something dark, and the other way around
+	self.icon = seen_on(self.accent, self.ink, &behind, 4.5f);
 	return self;
 }

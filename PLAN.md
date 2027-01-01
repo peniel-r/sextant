@@ -35,7 +35,7 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
     Tried over a busy background on two screens, at 100% and 150%: all five backdrops, switched while it was open and after closing it, and with a contrast theme and without transparency, both with `--look`. Not tried yet: Windows before 11 22H2, and all 21 themes by eye; a test measures the contrast of each.
 12. [x] **Web search.** After the local results, first if there are none, or alone with `?` in front. It opens in the browser, so Sextant itself still uses no network. The engine is a setting, and can be off.
     Tried with simulated keys: results that arrive late, every view with `?`, turned off, light with a yellow accent at 150%, dark with a gray one at 100%, and contrast at 200%. Not tried yet: a screen reader read aloud, and the menu of the engines with a mouse.
-13. [x] **Icons of AppDesign**, from Oxygen: in the settings, the search field, our own rows, the clipboard, snippets, web search and messages. They are files beside the program; without them it draws the most important ones itself.
+13. [x] **Icons of AppDesign**, from Oxygen: in the settings, the search field, our own rows, the clipboard, snippets, web search and messages. They are files beside the program; without them it draws the most important ones itself. Asked for later: they have the accent color of the theme or of Windows.
     Tried in light, dark and contrast at 100, 125, 150 and 200%, and without the files. Not tried yet: on a second screen with another scaling.
 
 ## Budgets that `check` enforces

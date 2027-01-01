@@ -113,6 +113,7 @@ struct Palette
 	uint hairline;
 	uint accent;
 	uint on_accent;
+	uint icon;        // Symbolic icons: the accent, but in a contrast theme the text color
 	uint negative;
 	uint ink;         // Black or white, for the plates of glaze
 }
@@ -120,8 +121,8 @@ struct Palette
 fn bool Palette.is_same(&self, Palette* other)
 {
 	if (self.is_dark != other.is_dark || self.is_contrast != other.is_contrast) return false;
-	uint[*] mine = { self.pastel, self.well, self.field, self.frost, self.text, self.muted, self.hairline, self.accent, self.on_accent, self.negative, self.ink };
-	uint[*] its = { other.pastel, other.well, other.field, other.frost, other.text, other.muted, other.hairline, other.accent, other.on_accent, other.negative, other.ink };
+	uint[*] mine = { self.pastel, self.well, self.field, self.frost, self.text, self.muted, self.hairline, self.accent, self.on_accent, self.icon, self.negative, self.ink };
+	uint[*] its = { other.pastel, other.well, other.field, other.frost, other.text, other.muted, other.hairline, other.accent, other.on_accent, other.icon, other.negative, other.ink };
 	return mine == its;
 }
 
@@ -154,5 +155,6 @@ fn Palette palette_create(uint accent, bool is_dark)
 	// An accent that could not be seen on the window becomes darker or lighter until it can (W4)
 	for (int i = 0; i < 40 && contrast(p.accent, p.pastel) < 3; i++) p.accent = mix(p.accent, p.ink, 0.05f);
 	p.on_accent = readable_on(p.accent);
+	p.icon = seen_on(p.accent, p.ink, (uint[]) { p.pastel }, 4.5f); // As well as text: their lines are thin
 	return p;
 }

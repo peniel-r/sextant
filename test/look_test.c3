@@ -169,3 +169,16 @@ fn void icons_that_cannot_be_seen()
 	Tone none = look::tone_of(pixels[:100]);
 	assert(!none.is_pale && !none.is_dark);
 }
+
+fn void icons_have_the_accent_and_can_be_seen()
+{
+	Taste taste = { .transparency = 100, .backdrop = GLASS };
+	Glass glass = look::glass_for(&taste);
+	foreach (i, &theme : look::THEMES) foreach (is_dark : (bool[]) { true, false }) foreach (accent : (uint[]) { 0xFF0078D4, 0xFFFFE600, 0xFF808080 })
+	{
+		Palette p = look::palette_for((int)i, accent, is_dark);
+		assert(look::contrast(p.icon, p.pastel) >= 4.5f && (p.icon == p.accent || look::contrast(p.accent, p.pastel) < 4.5f), "%s", theme.id);
+		assert(look::contrast(p.with_text(LIGHT, &glass).icon, 0xFF1A1A1A) >= 4.5f, "%s", theme.id);
+		assert(look::contrast(p.with_text(DARK, &glass).icon, 0xFFFFFFFF) >= 4.5f, "%s", theme.id);
+	}
+}

@@ -170,7 +170,7 @@ fn Look look_now(Taste* taste) => @pool()
 		look.palette = {
 			.is_contrast = true, .is_dark = look::luminance(background) < 0.2f,
 			.pastel = background, .well = background, .field = background, .frost = background, .text = text, .muted = text,
-			.hairline = text, .accent = chosen, .on_accent = on_chosen, .negative = text,
+			.hairline = text, .accent = chosen, .on_accent = on_chosen, .icon = text, .negative = text,
 			.ink = text
 		};
 		look.solid = look.palette;
