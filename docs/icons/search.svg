@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" role="img" aria-labelledby="icon-search">
+  <title id="icon-search">Search</title>
+  <style>:root{color:#57606a}@media(prefers-color-scheme:dark){:root{color:#9198a1}}</style>
+  <circle cx="6.5" cy="6.5" r="4"/>
+  <path d="M9.7 9.7L14 14"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-labelledby="sextant-title">
+  <title id="sextant-title">Sextant</title>
+  <style>.night{fill:#262e5c}.brass{fill:none;stroke:#f0b448;stroke-width:3;stroke-linecap:round}.star{fill:#faf6ee}</style>
+  <circle cx="16" cy="16" r="15" class="night"/>
+  <path d="M24.19 20.74A10 10 0 0 1 7.81 20.74M16 7L9 20M16 7L23 20" class="brass"/>
+  <circle cx="16" cy="7" r="3" class="star"/>
+</svg>

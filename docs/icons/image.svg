@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="icon-image">
+  <title id="icon-image">Image clip</title>
+  <style>:root{color:#57606a}@media(prefers-color-scheme:dark){:root{color:#9198a1}}</style>
+  <rect x="2.5" y="3.5" width="12" height="10" rx="1.5"/>
+  <path d="M3.5 12.5l4-5 3 3 1.5-1.5 2.5 2.5"/>
+</svg>

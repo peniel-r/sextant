@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" role="img" aria-labelledby="icon-clipboard">
+  <title id="icon-clipboard">Clipboard</title>
+  <style>:root{color:#57606a}@media(prefers-color-scheme:dark){:root{color:#9198a1}}</style>
+  <rect x="3.5" y="3.5" width="10" height="11" rx="1.5"/>
+  <path d="M6.5 2.5h4M6.5 5.5h4"/>
+</svg>

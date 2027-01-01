@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" role="img" aria-labelledby="icon-sliders">
+  <title id="icon-sliders">Settings</title>
+  <style>:root{color:#57606a}@media(prefers-color-scheme:dark){:root{color:#9198a1}}</style>
+  <path d="M2.5 5.5h5M11.5 5.5h3M2.5 11.5h2M8.5 11.5h6"/>
+  <circle cx="9.5" cy="5.5" r="1.5"/>
+  <circle cx="6.5" cy="11.5" r="1.5"/>
+</svg>
