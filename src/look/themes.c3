@@ -31,7 +31,7 @@ struct Theme
 	Colors dark;       // One of them is empty if it looks the same in both modes of Windows
 	Colors light;
 	Backdrop backdrop;
-	int opacity;       // In percent, of the whole window. 0: only the header and the footer are translucent, and less (M4)
+	int opacity;       // In percent, of the whole window. 0: only the footer is translucent, and less (M4)
 }
 
 const Theme[*] THEMES = {
@@ -108,8 +108,8 @@ fn Palette palette_for(int theme, uint accent, bool is_dark) // Those of Windows
 struct Glass // How much of what is behind the window can be seen
 {
 	Backdrop backdrop; // Never THEME
-	float bars;        // How opaque the header and the footer are, 0 to 1
-	float body;        // And what is between them
+	float bars;        // How opaque the footer is, 0 to 1
+	float body;        // And what is above it
 }
 
 const Glass NO_GLASS = { NONE, 1, 1 };

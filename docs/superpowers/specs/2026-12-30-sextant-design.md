@@ -13,9 +13,9 @@ One small program instead of Flow Launcher, AutoHotkey and Ditto: it starts apps
 ## What the user sees
 
 ```text
-┌ frost ──────────────────────────────┐
-│ [ Search…                         ] │
-├ pastel ─────────────────────────────┤
+┌ pastel ─────────────────────────────┐
+│   Search…                           │
+├─────────────────────────────────────┤
 │ ▌Zed                  App   Caps+Z  │
 │  zed-notes.md         File          │
 ├ frost ──────────────────────────────┤
@@ -26,9 +26,9 @@ One small program instead of Flow Launcher, AutoHotkey and Ditto: it starts apps
 | Part | Behaves | Rule |
 | --- | --- | --- |
 | Window | Alt+Space fades it in where it is, and again closes it. So does Esc, or a click elsewhere | V6: a shortcut is no origin |
-| Header, footer | Frost over the acrylic of Windows, 90% opaque, unless a theme or the user wants it otherwise | M4 |
-| Search field | A well. It always has the keyboard while the window is open | M3 |
+| Search field | On the same surface as the results, without a well of its own, separated by a hairline. It always has the keyboard while the window is open | Against M3 and M4, like Tinycast and Raycast |
 | Results | Rows of glaze on pastel. The current one is filled with the accent color | M2, M5, M7 |
+| Footer | Frost over the acrylic of Windows, 90% opaque, unless a theme or the user wants it otherwise | M4 |
 | Keyboard, contrast theme, "Animation effects" off | Everything works | W1 to W4 |
 
 **(call)** The current row is moved by the arrow keys while the field keeps the focus, as in every launcher. Screen readers are told about the current row.
@@ -45,7 +45,7 @@ One small program instead of Flow Launcher, AutoHotkey and Ditto: it starts apps
 - **Copied videos** show a still frame. Enter opens the player, Ctrl+Enter pastes the file. **(call)** Known by the end of its name.
 - **Snippets** are written in the app and found by name or keyword. Enter pastes into the app that was in front. Expanding a keyword while typing anywhere is off at first. **(call)** The editor saves when it closes, whatever closes it. A snippet without a text is not kept.
 - **Settings** are in `%APPDATA%\Sextant\settings.json` and have a view of their own. **(call)** A change counts and is saved at once, so there is no button to confirm. How much of the clipboard is kept is chosen from a menu of Windows (W8): stepping through the values would delete clips on the way.
-- **Themes, backdrop, transparency and the color of the text** are those of Brim, chosen in the settings instead of a file. The themes are compiled in, with the names they have there. Backdrop and transparency come from the theme until the user chooses them. At first everything is as Windows is. **(call)** Only colors, backdrop and opacity are taken over; fonts, icons and what belongs to a bar are not. Colors that could not be read are made darker or lighter, as W4 asks. **(call)** With a transparency of their own, the list is translucent too, against M2, and may be less than 90% opaque, against M4: that is what the user asked for. Then nobody can promise the contrast of W4, and the setting says so. Fields and questions stay opaque and keep the text of the theme, so a color chosen for the text only counts on glass, and not while the list is opaque. A contrast theme, or "Transparency effects" off in Windows, wins over all of it (W1). "Glass" uses a function that Windows does not document; without it, it is acrylic.
+- **Themes, backdrop, transparency and the color of the text** are those of Brim, chosen in the settings instead of a file. The themes are compiled in, with the names they have there. Backdrop and transparency come from the theme until the user chooses them. At first everything is as Windows is. **(call)** Only colors, backdrop and opacity are taken over; fonts, icons and what belongs to a bar are not. Colors that could not be read are made darker or lighter, as W4 asks. **(call)** With a transparency of their own, the list is translucent too, against M2, and may be less than 90% opaque, against M4: that is what the user asked for. Then nobody can promise the contrast of W4, and the setting says so. Wells and questions stay opaque and keep the text of the theme, so a color chosen for the text only counts on glass, and not while the list is opaque. A contrast theme, or "Transparency effects" off in Windows, wins over all of it (W1). "Glass" uses a function that Windows does not document; without it, it is acrylic.
 
 ## Measured before the start
 

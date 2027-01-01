@@ -139,7 +139,7 @@ fn void draw_line_field(Field field, Box box, String name, String hint)
 	add_part({ .action = FIELD, .value = field.ordinal, .role = FIELD, .box = box, .takes_focus = true }, name);
 	draw_well(box, app.field == field);
 	Edit* edit = &app.fields[field.ordinal];
-	draw_line(edit, { box.x + 10, box.y + 2, box.width - 20, box.height - 4 }, hint, app.field == field);
+	draw_line(edit, { box.x + 10, box.y + 2, box.width - 20, box.height - 4 }, hint, &app.look.solid, app.field == field);
 }
 
 fn void draw_well(Box box, bool has_focus)

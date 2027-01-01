@@ -1,4 +1,4 @@
-// One frame: frost header with the field, a list on pastel, and a frost footer (M1). A theme or the user may want more glass.
+// One frame: the search field and the list on pastel (against M3, M4), and a frost footer (M1). A theme or the user may want more glass.
 module sextant::app;
 import sextant::clips, sextant::snippets, sextant::edit, sextant::look, sextant::query, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::math;
 
@@ -22,8 +22,7 @@ fn void? frame()
 	render::begin(0);
 	bool is_fading = app.shown < 1;
 	if (is_fading) render::layer(all, app.shown);
-	render::fill({ 0, 0, WIDTH, HEADER }, frost()); // Not below the veil, or the windows behind would show
-	render::fill({ 0, HEADER, WIDTH, LIST }, look::with_opacity(app.look.palette.pastel, app.look.glass.body));
+	render::fill({ 0, 0, WIDTH, HEADER + LIST }, look::with_opacity(app.look.palette.pastel, app.look.glass.body)); // Not below the veil, or the windows behind would show
 	render::fill({ 0, HEADER + LIST, WIDTH, FOOTER }, frost());
 	float veil = app.look.palette.is_contrast ? 1 : 1 - 0.6f * app.recording.shown; // What cannot be used now is at 40% (M6), but not in a contrast theme (W1)
 	if (veil < 1) render::layer(all, veil);
@@ -55,20 +54,18 @@ fn void draw_header(Box box)
 		case SETTINGS:
 			add_part({ .role = TEXT, .box = well }, "Settings");
 			render::text("Settings", { well.x + 8, well.y, well.width - 8, well.height }, app.look.palette.text, { .size = 16, .is_strong = true });
-		default: draw_query(well);
+		default: draw_query(box);
 	}
 	render::fill({ box.x, box.bottom() - hair(), box.width, hair() }, app.look.palette.hairline);
 }
 
-fn void draw_query(Box box) // A well (M3)
+fn void draw_query(Box box) // On the surface of the list, without a well of its own (against M3)
 {
-	Palette* p = &app.look.solid;
-	add_part({ .action = FIELD, .role = FIELD, .box = box, .takes_focus = true }, "Search");
-	render::fill(box, p.field, 6);
-	render::outline(box, p.is_contrast ? p.text : p.muted, 6, hair()); // Its edge has 3:1 (W4)
-	draw_icon(SEARCH, { box.x + 6, box.y, 24, box.height }, p.muted);
+	Palette* p = &app.look.palette;
+	add_part({ .action = FIELD, .role = FIELD, .box = { box.x, box.y, box.width, box.height - hair() }, .takes_focus = true }, "Search");
+	draw_icon(SEARCH, { box.x + 18, box.y, 24, box.height }, p.muted);
 
-	draw_line(&app.query, { box.x + 36, box.y + 2, box.width - 46, box.height - 4 }, hint_of(app.view), true);
+	draw_line(&app.query, { box.x + 48, box.y + 12, box.width - 62, box.height - 24 }, hint_of(app.view), p, true);
 }
 
 fn String hint_of(View view)
@@ -82,9 +79,8 @@ fn String hint_of(View view)
 	}
 }
 
-fn void draw_line(Edit* edit, Box inner, String hint, bool has_focus) // The text of a field with one line
+fn void draw_line(Edit* edit, Box inner, String hint, Palette* p, bool has_focus) // The text of a field with one line
 {
-	Palette* p = &app.look.solid;
 	String text = edit.str();
 	if (text.len == 0) render::text(hint, inner, p.muted, QUERY_STYLE);
 	if (!has_focus)

@@ -107,7 +107,7 @@ struct Palette
 	uint pastel;
 	uint well;
 	uint field;
-	uint frost;       // Opaque; the header makes it translucent over the backdrop
+	uint frost;       // Opaque; the footer makes it translucent over the backdrop
 	uint text;
 	uint muted;
 	uint hairline;

@@ -279,7 +279,7 @@ fn void draw_setting(Setting setting) => @pool()
 			Box well = { right - 120, box.y + 4, 120, 30 };
 			bool is_typed_into = app.setting == ALIAS;
 			draw_well(well, is_typed_into);
-			draw_line(&app.fields[0], { well.x + 10, well.y + 1, well.width - 20, well.height - 2 }, "None", is_typed_into);
+			draw_line(&app.fields[0], { well.x + 10, well.y + 1, well.width - 20, well.height - 2 }, "None", &app.look.solid, is_typed_into);
 		case OPENER: detail(value_of(setting), right, box, p.text);
 		default:
 			float x = crisp(right - 5);
