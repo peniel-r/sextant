@@ -56,7 +56,7 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 
 ## Iconography
 
-Sextant uses a two-tier vector icon system designed for crispness at every Windows DPI scale (`100%`–`225%+`) without bundling external icon fonts or image packs:
+Apps and files show their own icons. Everything else has symbolic ones, drawn from vectors so that they are crisp at every scale of Windows:
 
 ### Application Mark
 
@@ -64,20 +64,24 @@ Sextant uses a two-tier vector icon system designed for crispness at every Windo
 | :---: | --- | --- |
 | <img src="assets/sextant.svg" width="56" height="56" alt="Sextant app icon"> | [`assets/sextant.svg`](assets/sextant.svg)<br>`assets/sextant.ico` (`tools/icon.ps1`) | A brass navigational sextant (`#F0B448`, round-capped 3 px limb and arms) beneath a guiding apex star (`#FAF6EE`) on a deep night-sky disc (`#262E5C`). Uses a self-contained circular silhouette so it reads identically on light and dark taskbars, Start menus, and result rows from `16 px` up to `256 px`. |
 
-### Built-In Symbolic UI Glyphs
+### Symbolic Icons
 
-All interface symbols are drawn procedurally in Direct2D (`src/ui/widgets.c3`, `draw_icon`) as `12 px` drawings centered on a `16×16` grid, using `1 px` physical-pixel-snapped hairlines (`hair()`, `crisp()`) with round line caps. Third-party app or file icons whose pixels lack `3:1` contrast against their row surface automatically receive a contrast plate behind them (`Tone.is_lost_on` in `src/look/color.c3`).
+The symbolic icons are SVG files of KDE's [Oxygen](https://invent.kde.org/frameworks/oxygen-icons), in [`icons/oxygen`](icons/oxygen/NOTICE.md) beside `sextant.exe`. Direct2D draws each one in the color of the text, from the drawing nearest to the physical size (`16`, `22`, `24` or `32 px`), and only at whole multiples, so its lines stay sharp. You can replace any of the files.
 
-| Glyph | Kind | Reference | Where It Appears |
-| :---: | --- | --- | --- |
-| <img src="docs/icons/search.svg" width="24" height="24" alt="Search"> | `SEARCH` | [`docs/icons/search.svg`](docs/icons/search.svg) | Leading prompt glyph in the seamless search bar across Apps, Shortcuts, Clipboard, and Snippets views |
-| <img src="docs/icons/clipboard.svg" width="24" height="24" alt="Clipboard"> | `CLIPBOARD` | [`docs/icons/clipboard.svg`](docs/icons/clipboard.svg) | Built-in **Clipboard history** command row in the launcher |
-| <img src="docs/icons/lines.svg" width="24" height="24" alt="Text and snippets"> | `LINES` | [`docs/icons/lines.svg`](docs/icons/lines.svg) | Built-in **Snippets** command row, snippet entries, and copied plain-text clips |
-| <img src="docs/icons/sliders.svg" width="24" height="24" alt="Settings"> | `SLIDERS` | [`docs/icons/sliders.svg`](docs/icons/sliders.svg) | Built-in **Sextant settings** command row |
-| <img src="docs/icons/globe.svg" width="24" height="24" alt="Web search"> | `GLOBE` | [`docs/icons/globe.svg`](docs/icons/globe.svg) | Web search fallback and `?` web-only result row |
-| <img src="docs/icons/image.svg" width="24" height="24" alt="Image clip"> | `IMAGE` | [`docs/icons/image.svg`](docs/icons/image.svg) | Copied bitmap/screenshot entries in Clipboard history |
-| <img src="docs/icons/files.svg" width="24" height="24" alt="Files clip"> | `FILES` | [`docs/icons/files.svg`](docs/icons/files.svg) | Copied file, folder, and video entries in Clipboard history |
-| <img src="docs/icons/warning.svg" width="24" height="24" alt="Warning"> | `WARNING` | [`docs/icons/warning.svg`](docs/icons/warning.svg) | Inline shortcut conflict, keyword validation, and status alerts (paired with text, never color alone) |
+| Icon | Where It Appears |
+| --- | --- |
+| `zoom` | The search field, in every view |
+| `edit-paste`, `text-field`, `configure` | The built-in rows **Clipboard history**, **Snippets** and **Sextant settings** |
+| `internet-amarok` | Web search |
+| `format-justify-left`, `viewimage`, `document-multiple`, `videoclip-amarok` | Copied text, images, files and videos |
+| `dialog-warning` | Shortcut conflicts and other messages, always with words |
+| `configure-shortcuts`, `system-run`, `format-fill-color`, `dialog-layers`, `edit-opacity`, `format-text-color`, `clock`, `drive-harddisk`, `edit-rename`, `internet-amarok`, `folder` | The rows of the settings, from top to bottom |
+
+Without the folder, `sextant.exe` still works alone. It then draws the most important icons itself, as `1 px` lines (`draw_lines` in `src/ui/widgets.c3`):
+
+<img src="docs/icons/search.svg" width="24" height="24" alt="Search"> <img src="docs/icons/clipboard.svg" width="24" height="24" alt="Clipboard"> <img src="docs/icons/lines.svg" width="24" height="24" alt="Text and snippets"> <img src="docs/icons/sliders.svg" width="24" height="24" alt="Settings"> <img src="docs/icons/globe.svg" width="24" height="24" alt="Web search"> <img src="docs/icons/image.svg" width="24" height="24" alt="Image"> <img src="docs/icons/files.svg" width="24" height="24" alt="Files"> <img src="docs/icons/warning.svg" width="24" height="24" alt="Warning">
+
+App and file icons whose pixels lack `3:1` contrast against their row get a plate behind them (`Tone.is_lost_on` in `src/look/color.c3`).
 
 ## Clipboard and Snippets
 
@@ -153,4 +157,4 @@ Run `Get-Help ./build.ps1` for all build tasks, and see [`AGENTS.md`](AGENTS.md#
 
 ## License
 
-[MIT](LICENSE) © 2026 Peniel
+[MIT](LICENSE) © 2026 Peniel. The icons in `icons/oxygen` are from [Oxygen](https://invent.kde.org/frameworks/oxygen-icons) by KDE, under the LGPL 3 or later: see the [third-party notices](THIRD_PARTY_NOTICES.md).

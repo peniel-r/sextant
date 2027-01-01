@@ -53,7 +53,8 @@ fn void draw_header(Box box)
 		case EDIT: draw_line_field(NAME, well, "Name", "Name of the snippet");
 		case SETTINGS:
 			add_part({ .role = TEXT, .box = well }, "Settings");
-			render::text("Settings", { well.x + 8, well.y, well.width - 8, well.height }, app.look.palette.text, { .size = 16, .is_strong = true });
+			draw_icon(SLIDERS, { box.x + 18, box.y, 24, box.height }, app.look.palette.muted);
+			render::text("Settings", { box.x + 48, well.y, well.width - 38, well.height }, app.look.palette.text, { .size = 16, .is_strong = true });
 		default: draw_query(box);
 	}
 	render::fill({ box.x, box.bottom() - hair(), box.width, hair() }, app.look.palette.hairline);
@@ -184,8 +185,8 @@ fn void draw_our_row(Box box, sz i) => @pool() // A clip, a snippet or a search 
 	ulong id = add_part({ .action = RESULT, .value = i, .role = ITEM, .box = box, .is_on = is_current, .takes_focus = true }, name);
 	plate(id, box, 6, ROW, is_current);
 	uint muted = is_current ? p.on_accent : p.muted;
-	IconKind icon = is_web ? IconKind.GLOBE : clip ? (clip.kind == IMAGE ? IconKind.IMAGE : clip.kind == FILES ? IconKind.FILES : IconKind.LINES) : IconKind.LINES;
-	draw_icon(icon, { box.x + 8, box.y + 8, ICON, ICON }, muted);
+	IconKind icon = is_web ? IconKind.GLOBE : clip ? icon_of_clip(clip) : IconKind.SNIPPET;
+	draw_icon(icon, { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.on_accent : p.text, IN_ROW);
 	float right = box.right() - 12;
 	if (app.view == SEARCH) right = detail(is_web ? "Web" : "Snippet", right, box, muted) - 16;
 	if (snippet && snippet.keyword.len > 0) right = detail(snippet.keyword, right, box, muted) - 16;
@@ -212,7 +213,7 @@ fn void draw_row(Box box, sz i) => @pool()
 	uint muted = is_current ? p.on_accent : p.muted;
 	if (picture) draw_picture(picture, one ? &one.tone : &file.tone, { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.accent : p.pastel, muted);
 	bool is_own = one && one.id.starts_with(OWN);
-	if (is_own) draw_icon(icon_of(view_of(one.id)), { box.x + 8, box.y + 8, ICON, ICON }, muted);
+	if (is_own) draw_icon(icon_of(view_of(one.id)), { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.on_accent : p.text, IN_ROW);
 	float right = box.right() - 12;
 	if (app.view == SEARCH) right = detail(is_own ? "Sextant" : one ? "App" : file.is_folder ? "Folder" : "File", right, box, muted) - 16;
 	Binding* binding = one ? app.shortcuts.of_app(one.id) : null;
@@ -239,7 +240,9 @@ fn void draw_picture(void* picture, Tone* tone, Box box, uint below, uint plate)
 	render::draw_picture(picture, box);
 }
 
-fn IconKind icon_of(View view) => view == CLIPBOARD ? IconKind.CLIPBOARD : view == SETTINGS ? IconKind.SLIDERS : IconKind.LINES;
+fn IconKind icon_of(View view) => view == CLIPBOARD ? IconKind.CLIPBOARD : view == SETTINGS ? IconKind.SLIDERS : IconKind.SNIPPET;
+
+fn IconKind icon_of_clip(Clip* clip) => clip.kind == IMAGE ? IconKind.IMAGE : clip.is_video() ? IconKind.VIDEO : clip.kind == FILES ? IconKind.FILES : IconKind.LINES;
 
 fn float detail(String text, float right, Box row, uint color) // At the end of a row. Returns where it begins
 {

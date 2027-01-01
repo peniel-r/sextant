@@ -268,6 +268,16 @@ fn sz own_path(Char16[] path) @private // With quotes. Returns its length withou
 	return (sz)length + 2;
 }
 
+fn String program_folder() // Temporary. Empty if it is not known
+{
+	Char16[1024] path;
+	uint length = module_name(null, &path, path.len);
+	if (length == 0 || (sz)length >= path.len) return "";
+	while (length > 0 && path[length - 1] != '\\') length--;
+	path[length > 0 ? length - 1 : 0] = 0;
+	return string::tfrom_wstring((WString)&path) ?? "";
+}
+
 fn bool starts_with_windows() => @pool() // This program. A copy of it somewhere else does not count
 {
 	Char16[1024] told;

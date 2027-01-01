@@ -25,6 +25,8 @@ const String[2][SETTING_COUNT] SETTING_TEXTS = {
 	{ "Word for files only", "With it and a space in front, only files and folders are found. Empty: none" },
 };
 
+const IconKind[SETTING_COUNT] SETTING_ICONS = { KEYBOARD, RUN, PAINT, LAYERS, DROP, LETTER, CLOCK, DISK, RENAME, GLOBE, FOLDER };
+
 fn void enter_settings()
 {
 	app.setting = OPENER;
@@ -302,8 +304,11 @@ fn void draw_setting(Setting setting) => @pool()
 	if (has_focus && !p.is_contrast) render::fill(box, look::with_opacity(p.accent, p.is_dark ? 0.24f : 0.16f), 6);
 	plate(id, box, 6, ROW, false);
 	if (has_focus) render::outline(box, p.accent, 6, 2);
-	render::text(name, { box.x + 12, box.y, box.width - 180, 20 }, p.text, { .size = 14 });
-	render::text(about, { box.x + 12, box.y + 18, box.width - 180, 18 }, p.muted, { .size = 12 });
+	IconKind icon = SETTING_ICONS[setting.ordinal];
+	// Without the files, all of them go without: one that we can draw ourselves would look lost
+	if (glyph_of(icon, IN_ROW, p.text).picture) draw_icon(icon, { box.x + 8, box.y, ICON, box.height }, p.text, IN_ROW);
+	render::text(name, { box.x + 52, box.y, box.width - 212, 20 }, p.text, { .size = 14 });
+	render::text(about, { box.x + 52, box.y + 18, box.width - 212, 18 }, p.muted, { .size = 12 });
 	float right = box.right() - 12;
 	switch (setting)
 	{

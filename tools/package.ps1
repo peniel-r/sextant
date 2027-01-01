@@ -12,7 +12,8 @@ $folder = "$root/build/package/$name"
 Remove-Item "$root/build/package" -Recurse -Force -ErrorAction Ignore
 New-Item -ItemType Directory -Force $folder, "$root/dist" | Out-Null
 Copy-Item $Exe "$folder/sextant.exe"
-Copy-Item "$root/LICENSE", "$root/README.md" $folder
+Copy-Item "$root/LICENSE", "$root/README.md", "$root/THIRD_PARTY_NOTICES.md" $folder
+Copy-Item "$root/icons" $folder -Recurse # Beside the program, as their license wants them to be replaceable
 # What the README links to, at the same place, so its links work here too
 foreach ($link in [regex]::Matches((Get-Content "$root/README.md" -Raw), '\]\((?!https?:|#)([^)#]+)')) {
     $path = $link.Groups[1].Value

@@ -102,6 +102,7 @@ struct State
 	float mouse_x;
 	float mouse_y;
 	Light[16] lights;
+	Glyph[96] glyphs;
 	Box clip;
 
 	double time;
@@ -303,6 +304,7 @@ fn void** picture_of(String place, Tone** tone)
 fn void drop_pictures() // Before the device goes, or when the scale changes
 {
 	drop_preview();
+	drop_glyphs();
 	foreach (&one : app.apps)
 	{
 		if (one.picture) render::free_picture(&one.picture);

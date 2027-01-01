@@ -316,6 +316,40 @@ fn void* picture(uint[] pixels, int width, int height) // BGRA, multiplied, from
 	return made;
 }
 
+const Win32_GUID ID_CONTEXT5 @private = { 0x7836d248, 0x68cc, 0x4df6, x"b9e8de991bf62eb7" };
+extern fn int create_stream(void* memory, int deletes, void** stream) @cname("CreateStreamOnHGlobal") @private;
+alias WriteStream @private = fn int(void*, void*, uint, uint*);
+alias SeekStream @private = fn int(void*, long, uint, ulong*);
+alias CreateTargetBitmap @private = fn int(void*, BitmapSize, void*, uint, BitmapOptions*, void**);
+alias CreateSvg @private = fn int(void*, void*, Point, void**);
+
+// An SVG with this width and height, as a picture that is some times as large. In a context of its own, so also in the
+// middle of a frame. null if Direct2D cannot draw it
+fn void* svg(String text, int drawing, int times)
+{
+	void* plain;
+	void* pen;
+	void* stream;
+	void* document;
+	void* made;
+	if (!device || text.len == 0) return null;
+	defer foreach (object : (void**[]) { &document, &stream, &pen, &plain }) release(object);
+	if (call(device, 4, CreateContext, 0, &plain) < 0 || call(plain, 0, Query, &&ID_CONTEXT5, &pen) < 0) return null;
+	if (create_stream(null, 1, &stream) < 0) return null;
+	if (call(stream, 4, WriteStream, text.ptr, (uint)text.len, null) < 0 || call(stream, 5, SeekStream, 0, 0, null) < 0) return null;
+	if (call(pen, 115, CreateSvg, stream, (Point) { drawing, drawing }, &document) < 0) return null;
+	uint side = (uint)(drawing * times);
+	BitmapOptions options = { .format = BGRA, .alpha = PREMULTIPLIED, .dpi_x = 96, .dpi_y = 96, .options = 1 };
+	if (call(pen, 57, CreateTargetBitmap, (BitmapSize) { side, side }, null, 0, &options, &made) < 0) return null;
+	call(pen, 74, SetTarget, made);
+	call(pen, 48, Simple);
+	call(pen, 47, SetColor, &&(Color) {});
+	call(pen, 30, SetTransform, &&(Matrix) { times, 0, 0, times, 0, 0 });
+	call(pen, 116, SetTarget, document); // DrawSvgDocument
+	if (call(pen, 49, EndDraw, null, null) < 0) release(&made);
+	return made;
+}
+
 fn void free_picture(void** picture) => release(picture);
 
 fn void draw_picture(void* picture, Box box)

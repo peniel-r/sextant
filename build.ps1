@@ -50,6 +50,7 @@ function Build-Resources { # The icon and the manifest, for the linker
 function Build-Program([string] $Target) {
     Build-Resources
     Invoke-C3 'build', $Target, '-z', "$PSScriptRoot/build/sextant.res"
+    Copy-Item icons build -Recurse -Force # The program looks for them beside itself
 }
 function Test-Program([string] $Target) {
     Remove-Item "build/$Target/test-data" -Recurse -Force -ErrorAction Ignore # Its own: test and asan run at the same time
