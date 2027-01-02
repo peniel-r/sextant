@@ -24,9 +24,11 @@ extern fn Win32_BOOL show_soon(win::Window window, int how) @cname("ShowWindowAs
 const Win32_GUID ID_STORE @private = { 0x886d8eeb, 0x8cf2, 0x4446, x"8d02cdba1dbdcf99" };
 const Win32_GUID ID_ITEM2 @private = { 0x7e9fb0d3, 0x919f, 0x4307, x"ab2e9b1860310c93" };
 const PropertyKey APP_ID @private = { { 0x9F4C2855, 0x9F79, 0x4B39, x"A8D0E1D42DE1D5F3" }, 5 };
+const PropertyKey HOST @private = { { 0x9F4C2855, 0x9F79, 0x4B39, x"A8D0E1D42DE1D5F3" }, 14 };
 const PropertyKey TARGET @private = { { 0xB9B4B3FC, 0x2B51, 0x4A42, x"B5D8324146AFCF25" }, 2 };
 
 alias GetValue @private = fn int(void*, PropertyKey*, Variant*);
+alias GetNumber @private = fn int(void*, PropertyKey*, uint*);
 alias GetText @private = fn int(void*, PropertyKey*, Char16**);
 
 struct Search @private
@@ -108,6 +110,17 @@ fn String program_of_app(String app) // Temporary. As people write it. Empty for
 {
 	String path = query::plain_path(path_of_app(app));
 	return path.len > 0 && exists(path) ? path : "";
+}
+
+fn uint host_of_app(String app) => @pool() // 0: a program, 1: an app of the Store, 2: a program in a package
+{
+	void* item;
+	WString? name = place_of_app(app).to_temp_wstring();
+	if (catch name) return 0;
+	if (item_from_name(name, null, &&ID_ITEM2, &item) < 0) return 0;
+	defer release(item);
+	uint host;
+	return call(item, 18, GetNumber, &&HOST, &host) < 0 ? 0 : host;
 }
 
 fn String path_of_app(String app) @private // Temporary. Empty for apps of the Store

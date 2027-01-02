@@ -1,7 +1,7 @@
 // What can be done with a result, in the order of the menu. The first one is what Enter does. Knows nothing of windows.
 module sextant::actions;
 
-enum Deed { OPEN, PASTE, SHOW, COPY, COPY_PATH, RECYCLE, PIN, EDIT, NEW, DELETE, RECORD, REMOVE_KEYS, SHORTCUTS, LINE }
+enum Deed { OPEN, ELEVATE, PASTE, SHOW, COPY, COPY_PATH, RECYCLE, PIN, EDIT, NEW, DELETE, RECORD, REMOVE_KEYS, SHORTCUTS, LINE }
 
 enum Kind { NOTHING, APP, FILE, CLIP, SNIPPET, WEB, SUM }
 
@@ -16,6 +16,7 @@ struct Subject
 	bool opens;          // A clip that a player opens instead of being pasted
 	bool is_pinned;
 	bool runs;           // Windows does something, and nothing opens
+	bool can_elevate;    // An app that can run as administrator
 }
 
 struct Entry
@@ -47,6 +48,7 @@ fn Entry[] list_for(Subject* s) // Temporary
 	}
 	bool pastes = s.kind == SNIPPET || (s.kind == CLIP && !s.opens);
 	if (s.kind != NOTHING && s.kind != SUM) add(all, &n, pastes ? Deed.PASTE : Deed.OPEN, pastes ? "&Paste" : s.runs ? "&Run" : "&Open", "Enter");
+	if (s.kind == APP && s.can_elevate) add(all, &n, ELEVATE, "&Run as Administrator");
 	if (s.kind == CLIP && s.opens) add(all, &n, PASTE, "&Paste", "Ctrl+Enter");
 	if (s.kind == CLIP || s.kind == SNIPPET) add(all, &n, COPY, "&Copy", "Ctrl+C"); // Without pasting it
 	if (s.has_place)
@@ -74,6 +76,15 @@ fn Entry[] list_for(Subject* s) // Temporary
 		add(all, &n, SHORTCUTS, "Shortcuts of a&ll apps", "Ctrl+Shift+K");
 	}
 	return all[:n];
+}
+
+// Whether Windows itself would offer it. The program is empty for apps of the Store. Some of them are ordinary programs in a
+// package, such as the Terminal, and the others can never run as administrator
+fn bool may_elevate(String program, uint host) => @pool()
+{
+	const uint PACKAGED_PROGRAM = 2;
+	String small = program.to_lower_tcopy();
+	return host == PACKAGED_PROGRAM || small.ends_with(".exe") || small.ends_with(".msc");
 }
 
 fn bool has(Entry[] all, Deed deed)

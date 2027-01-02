@@ -7,6 +7,8 @@ fn void each_kind_has_its_actions() => @pool()
 	test::eq(help::deeds({ .kind = FILE, .is_in_search = true, .has_place = true, .is_drive = true }), "OPEN SHOW COPY COPY_PATH LINE SHORTCUTS");
 	test::eq(help::deeds({ .kind = APP, .is_in_search = true, .has_place = true, .has_shortcut = true }), "OPEN SHOW COPY_PATH RECORD REMOVE_KEYS LINE SHORTCUTS");
 	test::eq(help::deeds({ .kind = APP, .is_in_search = true }), "OPEN RECORD LINE SHORTCUTS"); // Of the Store
+	test::eq(help::deeds({ .kind = APP, .is_in_search = true, .has_place = true, .can_elevate = true }), "OPEN ELEVATE SHOW COPY_PATH RECORD LINE SHORTCUTS");
+	test::eq(help::deeds({ .kind = APP, .is_in_panel = true, .can_elevate = true }), "RECORD");
 	test::eq(actions::list_for(&&(Subject) { .kind = APP, .is_in_search = true, .runs = true })[0].text, "&Run");
 	test::eq(help::deeds({ .kind = WEB, .is_in_search = true }), "OPEN LINE SHORTCUTS");
 	test::eq(help::deeds({ .kind = SUM, .is_in_search = true }), "COPY PASTE LINE SHORTCUTS");
@@ -23,10 +25,10 @@ fn void each_kind_has_its_actions() => @pool()
 
 fn void no_key_and_no_letter_has_two_meanings() => @pool()
 {
-	for (int bits = 0; bits < 64 * (int)Kind::len; bits++) @pool()
+	for (int bits = 0; bits < 128 * (int)Kind::len; bits++) @pool()
 	{
-		Subject s = { .kind = (Kind)(bits / 64), .is_in_search = bits & 1 != 0, .is_in_panel = bits & 2 != 0, .has_place = bits & 4 != 0,
-		              .has_shortcut = bits & 8 != 0, .is_drive = bits & 16 != 0, .opens = bits & 32 != 0 };
+		Subject s = { .kind = (Kind)(bits / 128), .is_in_search = bits & 1 != 0, .is_in_panel = bits & 2 != 0, .has_place = bits & 4 != 0,
+		              .has_shortcut = bits & 8 != 0, .is_drive = bits & 16 != 0, .opens = bits & 32 != 0, .can_elevate = bits & 64 != 0 };
 		if ((s.kind == NOTHING || s.kind == SUM) && s.has_place) continue; // There is no such thing
 		Entry[] all = actions::list_for(&s);
 		if (all.len > 0) test::eq(all[0].key, s.kind == NOTHING ? "Ctrl+Shift+K" : "Enter");
@@ -42,6 +44,14 @@ fn void no_key_and_no_letter_has_two_meanings() => @pool()
 			}
 		}
 	};
+}
+
+fn void only_programs_can_run_as_administrator()
+{
+	foreach (program : (String[]) { `C:\a\b.exe`, `C:\a\B.EXE`, `C:\Windows\System32\services.msc` }) assert(actions::may_elevate(program, 0));
+	foreach (program : (String[]) { "", `C:\a\help.chm`, `C:\a\page.url`, `C:\exe` }) assert(!actions::may_elevate(program, 0));
+	assert(actions::may_elevate("", 2));  // The Terminal
+	assert(!actions::may_elevate("", 1)); // The calculator of Windows
 }
 
 fn void paths_are_shown_as_people_write_them() => @pool()

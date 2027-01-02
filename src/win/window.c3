@@ -27,6 +27,7 @@ const uint WM_NOT_PASTED = 0x800B; // The clipboard could not be had
 const uint WM_EXPAND = 0x800C;     // The keyword of a snippet was typed. w: its place in the list
 const uint WM_RECYCLED = 0x800D;   // l: shell::Recycled*
 const uint WM_NOT_DONE = 0x800E;   // w: the Act that Windows did not do
+const uint WM_ELEVATED = 0x800F;   // w: shell::Elevation
 const uint WM_CLIPBOARDUPDATE = 0x31D;
 const uint WM_CONTEXTMENU = 0x7B;
 

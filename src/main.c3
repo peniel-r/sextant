@@ -378,6 +378,9 @@ fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM
 		case win::WM_NOT_DONE:
 			app::on_not_done((Act)(int)w);
 			return 0;
+		case win::WM_ELEVATED:
+			app::on_elevated((Elevation)(int)w);
+			return 0;
 		case win::WM_CLIPBOARDUPDATE:
 			app::on_copied();
 			return 0;

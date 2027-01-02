@@ -21,6 +21,7 @@ fn Subject subject_of(sz row) => @pool()
 		Command* command = command_at(row);
 		s.runs = command && command.act != PAGE;
 		s.has_shortcut = app.shortcuts.of_app(one.id) != null;
+		s.can_elevate = !s.is_in_panel && !is_ours(one.id) && actions::may_elevate(path_of(row), shell::host_of_app(one.id));
 	}
 	if (File* file = file_at(row))
 	{
@@ -92,6 +93,7 @@ fn void do_it(Deed deed, sz row) => @pool()
 	switch (deed)
 	{
 		case OPEN: run(row);
+		case ELEVATE: run_elevated(row);
 		case PASTE: paste(row);
 		case SHOW: show_place(row);
 		case COPY: copy_it(row);
@@ -114,6 +116,25 @@ fn void do_it(Deed deed, sz row) => @pool()
 		case SHORTCUTS: show_shortcuts();
 		case LINE: break;
 	}
+}
+
+// The window stays until Windows has asked: only the program in front may bring the question to the front
+fn void run_elevated(sz row)
+{
+	App* one = app_at(row);
+	if (!one) return;
+	app.picks.add(app.query.str(), one.id);
+	app.has_picked = true;
+	report("");
+	if (!shell::start_elevated(app.window, one.id)) on_elevated(NOT_STARTED);
+}
+
+fn void on_elevated(Elevation result)
+{
+	const String PROBLEM = "Windows could not start it as administrator";
+	if (result == STARTED && app.is_open) close();
+	if (result != NOT_STARTED) return; // Who says no to the question knows it
+	if (app.is_open) { report(PROBLEM); } else { win::notify(app.window, PROBLEM); }
 }
 
 fn bool is_there(String path) // And says so if it is not

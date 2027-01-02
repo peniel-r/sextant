@@ -318,6 +318,86 @@ fn bool start(String place, String folder, String parameters = "") @private
 	return (uptr)shell_execute(null, null, wide, parameters.len > 0 ? wide_parameters : (WString)null, folder.len > 0 ? wide_folder : (WString)null, 1) > 32;
 }
 
+// ---- As administrator
+
+extern fn Win32_BOOL shell_execute_more(Execution* what) @cname("ShellExecuteExW") @private;
+extern fn uint last_problem() @cname("GetLastError") @private;
+
+struct Execution @private
+{
+	uint size;
+	uint flags;
+	win::Window window;
+	WString verb;
+	WString file;
+	WString parameters;
+	WString folder;
+	int show;
+	void* instance;
+	void* list;
+	WString type;
+	void* key;
+	uint hot_key;
+	void* icon;
+	void* process;
+}
+
+$assert(Execution::size == 112);
+
+enum Elevation { STARTED, DECLINED, NOT_STARTED }
+
+struct ElevateJob @private { win::Window window; String id; }
+
+fn bool start_elevated(win::Window window, String id) // Comes back as WM_ELEVATED. Windows asks the user first, and that takes as long as they want
+{
+	ElevateJob* job = mem::new(ElevateJob);
+	job.window = window;
+	files::set_text(&job.id, id);
+	Thread thread;
+	if (catch thread.create(&elevate_on_thread, job))
+	{
+		free_elevate_job(job);
+		return false;
+	}
+	thread.detach();
+	return true;
+}
+
+fn void free_elevate_job(ElevateJob* job) @private
+{
+	files::set_text(&job.id, "");
+	mem::free(job);
+}
+
+fn int elevate_on_thread(void* data) @private
+{
+	ElevateJob* job = data;
+	defer free_elevate_job(job);
+	co_initialize(null, 2);
+	defer co_uninitialize();
+	@pool_init(mem, THREAD_POOL)
+	{
+		Elevation result = elevate(job.window, job.id);
+		win32::postMessageW(job.window, win::WM_ELEVATED, (Win32_WPARAM)result.ordinal, 0);
+	};
+	return 0;
+}
+
+fn Elevation elevate(win::Window window, String id) @private
+{
+	const uint ANY_PROCESS = 0xFFFFFFFF;
+	const uint WAITS = 0x100; // Until it was started, as this thread ends then
+	const uint SAYS_NOTHING = 0x400;
+	const uint CANCELLED = 1223;
+	WString? place = place_of_app(id).to_temp_wstring();
+	if (catch place) return NOT_STARTED;
+	allow_front(ANY_PROCESS);
+	// With our window, or the question would only blink in the taskbar
+	Execution what = { .size = Execution::size, .flags = WAITS | SAYS_NOTHING, .window = window, .verb = "runas".to_temp_wstring()!!, .file = place, .show = 1 };
+	if (shell_execute_more(&what)) return STARTED;
+	return last_problem() == CANCELLED ? DECLINED : NOT_STARTED;
+}
+
 fn bool exists(String path) => @pool()
 {
 	WString? wide = path.to_temp_wstring();
