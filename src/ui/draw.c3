@@ -106,12 +106,20 @@ fn void draw_line(Edit* edit, Box inner, String hint, Palette* p, bool has_focus
 	if (caret.x + 3 - *scroll > inner.width) *scroll = caret.x + 3 - inner.width;
 	render::clip(inner);
 	Box place = { inner.x - *scroll, inner.y + math::round((inner.height - caret.height) / 2), ANY, caret.height };
-	render::selection(text, QUERY_STYLE, place, edit::units_before(text, edit.from()), edit::units_before(text, edit.to()),
-		p.is_contrast ? p.accent : look::with_opacity(p.accent, 0.35f));
-	render::text(text, place, p.text, QUERY_STYLE);
+	draw_marked(edit, place, p, QUERY_STYLE);
 	app.caret = { render::snap(place.x + caret.x), place.y, math::max(1.0f, hair()), caret.height };
 	render::fill(app.caret, p.text); // It does not blink: that would need a timer (W5)
 	render::unclip();
+}
+
+fn void draw_marked(Edit* edit, Box place, Palette* p, Style style) // A text and what is selected in it
+{
+	String text = edit.str();
+	sz from = edit::units_before(text, edit.from());
+	sz to = edit::units_before(text, edit.to());
+	if (!p.is_contrast) render::selection(text, style, place, from, to, look::with_opacity(p.accent, 0.35f));
+	render::text(text, place, p.text, style);
+	if (p.is_contrast) render::selection(text, style, place, from, to, p.accent, p.on_accent); // Windows has a color for the letters on it (W1)
 }
 
 fn void draw_middle(Box box)

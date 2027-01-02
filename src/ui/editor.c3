@@ -176,9 +176,7 @@ fn void draw_content(Box box)
 	*scroll = math::clamp(*scroll, 0.0f, most);
 	Box place = { inner.x, inner.y - *scroll, inner.width, inner.height + *scroll };
 	render::clip(inner);
-	render::selection(text, WRITING, place, edit::units_before(text, edit.from()), edit::units_before(text, edit.to()),
-		p.is_contrast ? p.accent : look::with_opacity(p.accent, 0.35f));
-	render::text(text, place, p.text, WRITING);
+	draw_marked(edit, place, p, WRITING);
 	if (has_focus)
 	{
 		app.caret = { render::snap(place.x + caret.x), place.y + caret.y, math::max(1.0f, hair()), caret.height };

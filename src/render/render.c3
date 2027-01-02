@@ -472,12 +472,21 @@ fn sz position_at(String text, Style style, float width, float x, float y)
 	return (sz)hit.position + (is_trailing ? hit.length : 0);
 }
 
-fn void selection(String text, Style style, Box box, sz from, sz to, uint color) // Behind a text
+// Behind a text. With a color for the letters, too, it is drawn over the text instead
+fn void selection(String text, Style style, Box box, sz from, sz to, uint color, uint letters = 0)
 {
 	Cached* c = layout_of(text, style, box.width);
 	if (!c || from >= to) return;
 	HitMetrics[64] parts;
 	uint count;
 	if (call(c.layout, 66, HitRange, (uint)from, (uint)(to - from), box.x, box.y, &parts, parts.len, &count) < 0) return;
-	foreach (part : parts[:count]) fill({ part.left, part.top, part.width, part.height }, color);
+	foreach (part : parts[:count])
+	{
+		Box marked = { part.left, part.top, part.width, part.height };
+		fill(marked, color);
+		if (letters == 0) continue;
+		clip(marked);
+		render::text(text, box, letters, style);
+		unclip();
+	}
 }
