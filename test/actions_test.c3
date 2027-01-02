@@ -8,6 +8,7 @@ fn void each_kind_has_its_actions() => @pool()
 	test::eq(help::deeds({ .kind = APP, .is_in_search = true, .has_place = true, .has_shortcut = true }), "OPEN SHOW COPY_PATH RECORD REMOVE_KEYS LINE SHORTCUTS");
 	test::eq(help::deeds({ .kind = APP, .is_in_search = true }), "OPEN RECORD LINE SHORTCUTS"); // Of the Store
 	test::eq(help::deeds({ .kind = WEB, .is_in_search = true }), "OPEN LINE SHORTCUTS");
+	test::eq(help::deeds({ .kind = SUM, .is_in_search = true }), "COPY PASTE LINE SHORTCUTS");
 	test::eq(help::deeds({ .is_in_search = true }), "SHORTCUTS");
 	test::eq(help::deeds({ .kind = SNIPPET, .is_in_search = true }), "PASTE COPY LINE SHORTCUTS");
 	test::eq(help::deeds({ .kind = SNIPPET }), "PASTE COPY EDIT NEW DELETE");
@@ -25,7 +26,7 @@ fn void no_key_and_no_letter_has_two_meanings() => @pool()
 	{
 		Subject s = { .kind = (Kind)(bits / 64), .is_in_search = bits & 1 != 0, .is_in_panel = bits & 2 != 0, .has_place = bits & 4 != 0,
 		              .has_shortcut = bits & 8 != 0, .is_drive = bits & 16 != 0, .opens = bits & 32 != 0 };
-		if (s.kind == NOTHING && s.has_place) continue; // There is no such thing
+		if ((s.kind == NOTHING || s.kind == SUM) && s.has_place) continue; // There is no such thing
 		Entry[] all = actions::list_for(&s);
 		if (all.len > 0) test::eq(all[0].key, s.kind == NOTHING ? "Ctrl+Shift+K" : "Enter");
 		foreach (i, a : all)

@@ -112,12 +112,12 @@ fn void message(Box box, String text, uint color) // Never by color alone: it ha
 // ---- Icons, in the middle of a box. Those of Oxygen are files beside the program, as their license wants them to be
 // replaceable. Without the files there are lines of our own for the most important ones (W7)
 
-enum IconKind { SEARCH, WARNING, LINES, IMAGE, FILES, VIDEO, CLIPBOARD, SNIPPET, SLIDERS, GLOBE, KEYBOARD, RUN, PAINT, LAYERS, DROP, LETTER, CLOCK, DISK, RENAME, FOLDER, PIN }
+enum IconKind { SEARCH, WARNING, LINES, IMAGE, FILES, VIDEO, CLIPBOARD, SNIPPET, SLIDERS, GLOBE, KEYBOARD, RUN, PAINT, LAYERS, DROP, LETTER, CLOCK, DISK, RENAME, FOLDER, PIN, FORMULA }
 
 const String[(int)IconKind::len] ICON_FILES = {
 	"zoom", "dialog-warning", "format-justify-left", "viewimage", "document-multiple", "videoclip-amarok", "edit-paste", "text-field", "configure",
 	"internet-amarok", "configure-shortcuts", "system-run", "format-fill-color", "dialog-layers", "edit-opacity", "format-text-color", "clock",
-	"drive-harddisk", "edit-rename", "folder", "window-pin"
+	"drive-harddisk", "edit-rename", "folder", "window-pin", "formula"
 };
 const int IN_ROW = 22; // Next to an icon of an app, which has 32
 

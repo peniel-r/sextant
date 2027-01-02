@@ -3,7 +3,7 @@ module sextant::actions;
 
 enum Deed { OPEN, PASTE, SHOW, COPY, COPY_PATH, RECYCLE, PIN, EDIT, NEW, DELETE, RECORD, REMOVE_KEYS, SHORTCUTS, LINE }
 
-enum Kind { NOTHING, APP, FILE, CLIP, SNIPPET, WEB }
+enum Kind { NOTHING, APP, FILE, CLIP, SNIPPET, WEB, SUM }
 
 struct Subject
 {
@@ -39,8 +39,13 @@ fn Entry[] list_for(Subject* s) // Temporary
 		if (s.has_shortcut) add(all, &n, REMOVE_KEYS, "Re&move its shortcut");
 		return all[:n];
 	}
+	if (s.kind == SUM)
+	{
+		add(all, &n, COPY, "&Copy", "Enter");
+		add(all, &n, PASTE, "&Paste", "Ctrl+Enter");
+	}
 	bool pastes = s.kind == SNIPPET || (s.kind == CLIP && !s.opens);
-	if (s.kind != NOTHING) add(all, &n, pastes ? Deed.PASTE : Deed.OPEN, pastes ? "&Paste" : "&Open", "Enter");
+	if (s.kind != NOTHING && s.kind != SUM) add(all, &n, pastes ? Deed.PASTE : Deed.OPEN, pastes ? "&Paste" : "&Open", "Enter");
 	if (s.kind == CLIP && s.opens) add(all, &n, PASTE, "&Paste", "Ctrl+Enter");
 	if (s.kind == CLIP || s.kind == SNIPPET) add(all, &n, COPY, "&Copy", "Ctrl+C"); // Without pasting it
 	if (s.has_place)

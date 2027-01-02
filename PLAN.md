@@ -46,7 +46,8 @@ Chosen on 2027-01-01 after comparing with Tinycast 0.23. Its code is under the A
     Tried with simulated keys: all of it, also after starting again, in light, dark and contrast at 100, 150 and 200%. Not tried yet: a pinned clip that gets too old in a real history, and a screen reader read aloud.
 16. [x] **Placeholders in snippets.** Date, time, the clipboard, where the caret goes, and values that are asked for in a form.
     Tried in a text field of Windows, pasted from the window and with keywords typed there, with simulated keys. Not tried yet: where the caret goes in Office, browsers, terminals and editors that indent by themselves, more than 8 values, and a screen reader read aloud.
-17. [ ] **Calculator.** Numbers, units and dates while typing. No live currencies, as they need the network.
+17. [x] **Calculator.** Numbers, units and dates while typing. No live currencies, as they need the network.
+    Tried with simulated keys: a number, a unit and a date, copied and pasted into a text field of Windows. Not tried yet: a PC that writes numbers with a comma (only its tests), and a screen reader read aloud.
 18. [ ] **Windows itself.** Lock, sleep, volume and the like, and the pages of the Windows settings. What would be costly by mistake asks first.
 19. [ ] **Windows that are open.** Find one by its title and switch to it.
 

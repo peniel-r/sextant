@@ -21,6 +21,7 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 - **Finds apps** from the Start menu and Microsoft Store — by fuzzy match, initials (`vsc`), or without accents — and learns what you pick for each query.
 - **Finds files and folders** through the Windows Search index, or automatically through [Everything](https://www.voidtools.com) when it is running for instant whole-drive results. Drag any file result straight into another app.
 - **Actions for every result** with <kbd>Ctrl</kbd>+<kbd>K</kbd> or a right click: show it in Explorer, copy the file or its path, move it to the Recycle Bin, or give an app a shortcut.
+- **Calculator** while you type: `12% of 80`, `sqrt(2)*3`, `5 ft 3 in in cm`, `72 f in c`, `today + 3 weeks`, `days until 24 dec`. <kbd>Enter</kbd> copies the result, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> pastes it. It uses the decimal mark of Windows, `GB` counts in thousands and `GiB` in 1024s, gallons, pints and cups are those of the US, and there are no currencies, as those would need the network.
 - **Web search fallback** opens your query in your default browser with a selectable search engine (DuckDuckGo by default, plus Google, Brave Search, Bing, Kagi, Startpage, Wikipedia, GitHub, YouTube, or Off) — automatically first when nothing local matches, or web-only with `?`.
 - **Global shortcuts for apps**, including <kbd>CapsLock</kbd> combinations. Pressing an app's shortcut focuses its window if it is already open, or launches it.
 - **Clipboard history** for text, images, videos (still-frame preview), and file lists — kept locally for 90 days or up to 1 GB by default, with split-pane previews. Pin what you need again and again, or show only text, links, images or files.
@@ -49,6 +50,7 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Show the selected file or app in Explorer |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> | Copy the selected file, clip or snippet without pasting it (if no text is selected in the search field) / copy the path of a file |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> / <kbd>Ctrl</kbd>+<kbd>F</kbd> | In the clipboard history: pin the selected clip to the top, or unpin it / show only one kind |
+| <kbd>Enter</kbd> / <kbd>Ctrl</kbd>+<kbd>Enter</kbd> on a calculation | Copy / paste the result |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> in the snippet editor | Insert a placeholder |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> | Open the App Shortcuts panel (<kbd>Enter</kbd> records a shortcut for the selected app) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Open Settings (<kbd>←</kbd> and <kbd>→</kbd> cycle themes, backdrops, transparency, and text color live) |
@@ -81,6 +83,7 @@ The symbolic icons are SVG files of KDE's [Oxygen](https://invent.kde.org/framew
 | `internet-amarok` | Web search |
 | `format-justify-left`, `viewimage`, `document-multiple`, `videoclip-amarok` | Copied text, images, files and videos |
 | `window-pin` | Pinned clips |
+| `formula` | Calculator |
 | `dialog-warning` | Shortcut conflicts and other messages, always with words |
 | `configure-shortcuts`, `system-run`, `format-fill-color`, `dialog-layers`, `edit-opacity`, `format-text-color`, `clock`, `drive-harddisk`, `edit-rename`, `internet-amarok`, `folder` | The rows of the settings, from top to bottom |
 

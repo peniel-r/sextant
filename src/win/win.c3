@@ -113,6 +113,38 @@ fn String date_in(int days, String format) // Temporary. From today. The short o
 	return string::tfrom_wstring((WString)&text) ?? "";
 }
 
+fn int today() // Since 1970, as it is here
+{
+	SystemTime day = local_time(now());
+	ulong time;
+	if (!to_file_time(&day, &time)) return 0;
+	return (int)((long)(time / (86400 * SECOND)) - DAYS_BEFORE_1970);
+}
+
+const int DAYS_BEFORE_1970 @private = 134774; // Since 1601
+
+fn String date_of(int day, bool is_long) // Temporary. As this PC writes dates
+{
+	const uint SHORT = 1;
+	const uint LONG = 2;
+	ulong time = (ulong)((long)day + DAYS_BEFORE_1970) * 86400 * SECOND;
+	SystemTime parts;
+	Char16[200] text;
+	if (!parts_of_time(&time, &parts) || date_text(null, is_long ? LONG : SHORT, &parts, null, &text, text.len, null) == 0) return "";
+	return string::tfrom_wstring((WString)&text) ?? "";
+}
+
+extern fn int locale_text(void* locale, uint what, Char16* out, int size) @cname("GetLocaleInfoEx") @private;
+
+fn String mark_of_numbers(bool is_decimal) // Temporary. The point of 1,234.5, or its comma
+{
+	const uint DECIMAL = 0xE;
+	const uint GROUP = 0xF;
+	Char16[16] text;
+	if (locale_text(null, is_decimal ? DECIMAL : GROUP, &text, text.len) == 0) return is_decimal ? "." : ",";
+	return string::tfrom_wstring((WString)&text) ?? "";
+}
+
 fn String time_now(String format) // Temporary, as above
 {
 	const uint WITHOUT_SECONDS = 2;

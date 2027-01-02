@@ -126,6 +126,8 @@ fn bool is_waiting() => (!app.has_apps && app.is_reading) || (app.wanted.len > 0
 
 fn bool is_web_at(sz row) => row >= 0 && row < app.found.len() && app.found[row].kind == WEB;
 
+fn bool is_sum_at(sz row) => row >= 0 && row < app.found.len() && app.found[row].kind == SUM;
+
 fn String place_at(sz row) // Temporary. The same for the same thing, whatever its row
 {
 	if (File* file = file_at(row)) return file.path.tcopy();
@@ -133,6 +135,7 @@ fn String place_at(sz row) // Temporary. The same for the same thing, whatever i
 	if (Clip* clip = clip_at(row)) return string::tformat("clip:%d", clip.id);
 	if (snippet_at(row)) return string::tformat("snippet:%d", app.found[row].at);
 	if (is_web_at(row)) return "web";
+	if (is_sum_at(row)) return "sum";
 	return "";
 }
 

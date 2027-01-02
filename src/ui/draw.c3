@@ -195,23 +195,24 @@ fn String nothing_text() // Why there is no result
 	return q.text.len > 0 ? "Nothing found" : "No apps found";
 }
 
-fn void draw_our_row(Box box, sz i) => @pool() // A clip, a snippet or a search on the web
+fn void draw_our_row(Box box, sz i) => @pool() // A clip, a snippet, a search on the web or a calculation
 {
 	Palette* p = &app.look.palette;
 	Clip* clip = clip_at(i);
 	Snippet* snippet = snippet_at(i);
 	bool is_web = is_web_at(i);
+	bool is_sum = is_sum_at(i);
 	bool is_current = i == app.current;
 	String name = is_web
 		? string::tformat("Search %s for “%s”", query::ENGINE_NAMES[app.settings.web.ordinal], query_now().text)
-		: clip ? clip.title() : snippet.name;
+		: is_sum ? string::tformat("= %s", app.sum.shown) : clip ? clip.title() : snippet.name;
 	ulong id = add_part({ .action = RESULT, .value = i, .role = ITEM, .box = box, .is_on = is_current, .takes_focus = true }, clip && clip.pinned ? string::tformat("%s, pinned", name) : name);
 	plate(id, box, 6, ROW, is_current);
 	uint muted = is_current ? p.on_accent : p.muted;
-	IconKind icon = is_web ? IconKind.GLOBE : clip ? icon_of_clip(clip) : IconKind.SNIPPET;
+	IconKind icon = is_web ? IconKind.GLOBE : is_sum ? IconKind.FORMULA : clip ? icon_of_clip(clip) : IconKind.SNIPPET;
 	draw_icon(icon, { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.on_accent : p.icon, IN_ROW);
 	float right = box.right() - 12;
-	if (app.view == SEARCH) right = detail(is_web ? "Web" : "Snippet", right, box, muted) - 16;
+	if (app.view == SEARCH) right = detail(is_web ? "Web" : is_sum ? "Calculator" : "Snippet", right, box, muted) - 16;
 	if (clip && clip.pinned)
 	{
 		draw_icon(PIN, { right - 16, box.y, 16, box.height }, is_current ? p.on_accent : p.icon);
@@ -219,12 +220,12 @@ fn void draw_our_row(Box box, sz i) => @pool() // A clip, a snippet or a search 
 	}
 	if (snippet && snippet.keyword.len > 0) right = detail(snippet.keyword, right, box, muted) - 16;
 	float x = box.x + 52;
-	render::text(name, { x, box.y, right - x, box.height }, is_current ? p.on_accent : p.text, { .size = 14 });
+	render::text(name, { x, box.y, right - x, box.height }, is_current ? p.on_accent : p.text, { .size = is_sum ? 16 : 14, .is_strong = is_sum });
 }
 
 fn void draw_row(Box box, sz i) => @pool()
 {
-	if (clip_at(i) || snippet_at(i) || is_web_at(i))
+	if (clip_at(i) || snippet_at(i) || is_web_at(i) || is_sum_at(i))
 	{
 		draw_our_row(box, i);
 		return;
@@ -308,8 +309,8 @@ fn void draw_footer(Box box)
 		Clip* clip = clip_at(app.current);
 		bool is_video = clip && clip.is_video();
 		bool pastes = (clip && !is_video) || snippet_at(app.current);
-		right = footer_button(OPEN, right, true, box, pastes ? "Paste" : app.view == SHORTCUTS ? "Record" : "Open", "Enter");
-		if (is_video) right = footer_button(PASTE, right, true, box, "Paste", "Ctrl+Enter");
+		right = footer_button(OPEN, right, true, box, pastes ? "Paste" : is_sum_at(app.current) ? "Copy" : app.view == SHORTCUTS ? "Record" : "Open", "Enter");
+		if (is_video || is_sum_at(app.current)) right = footer_button(PASTE, right, true, box, "Paste", "Ctrl+Enter");
 	}
 	if (offers_actions()) right = footer_button(ACTIONS, right, true, box, "Actions", "Ctrl+K");
 	if (app.trouble.len > 0) message({ x + 8, box.y + 6, right - x - 16, box.height - 12 }, app.trouble, p.negative);

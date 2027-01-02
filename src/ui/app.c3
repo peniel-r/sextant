@@ -15,7 +15,7 @@ const float HEIGHT = HEADER + LIST + FOOTER;
 const int ICON = 32;
 const sz MOST = 60; // Results
 
-enum FoundKind { APP, FILE, CLIP, SNIPPET, WEB }
+enum FoundKind { APP, FILE, CLIP, SNIPPET, WEB, SUM }
 
 struct Found
 {
@@ -56,6 +56,7 @@ struct State
 	void* preview;
 	Point preview_size;
 	bool waits_for_preview;
+	Sum sum; // If what was typed is a calculation
 	Snippets snippets;
 	Edit[placeholders::MOST_ASKED] fields; // Of the snippet that is written, or the values for one
 	Asking asking;
@@ -151,7 +152,7 @@ fn void stop()
 	app.clips.free();
 	app.snippets.free();
 	foreach (&edit : app.fields) edit.free();
-	foreach (text : (String*[]) { &app.trouble, &app.wanted, &app.answered, &app.dragged, &app.clip_folder, &app.paste.text, &app.paste.path, &app.asking.text, &app.asking.name, &app.recording.app, &app.recording.name, &app.recording.problem }) files::set_text(text, "");
+	foreach (text : (String*[]) { &app.trouble, &app.wanted, &app.answered, &app.dragged, &app.clip_folder, &app.paste.text, &app.paste.path, &app.asking.text, &app.asking.name, &app.sum.shown, &app.sum.plain, &app.recording.app, &app.recording.name, &app.recording.problem }) files::set_text(text, "");
 	app = {};
 }
 
@@ -385,8 +386,10 @@ fn void search()
 			app.found.push(found);
 		}
 	};
+	sz others = app.found.len();
+	if (is_search && q.scope == ALL && solve(typed)) app.found.push({ .kind = SUM, .group = -1 }); // Known at once, so it stays the first
 	sort::quicksort(app.found.array_view(), &compare_found);
-	bool is_early = q.scope == ALL && app.found.len() == 0 && is_waiting(); // It would be the first, until something arrives and takes its place
+	bool is_early = q.scope == ALL && others == 0 && is_waiting(); // It would be the first, until something arrives and takes its place
 	bool has_web = is_search && app.settings.web != OFF && typed.len > 0 && q.scope != FILES && !is_early;
 	sz limit = has_web ? MOST - 1 : MOST;
 	while (is_search && app.found.len() > limit) (void)app.found.pop();
@@ -455,6 +458,11 @@ fn void run(sz row)
 	if (is_web_at(row))
 	{
 		open_web();
+		return;
+	}
+	if (is_sum_at(row))
+	{
+		paste(row, true);
 		return;
 	}
 	if (Clip* clip = clip_at(row))
@@ -747,14 +755,14 @@ fn bool on_key(win::Key key, bool control, bool shift)
 			return true;
 		case ENTER:
 			if (!control || app.view == SHORTCUTS) { run(row); return true; }
-			if (clip_at(row)) { paste(row); return true; }
+			if (clip_at(row) || is_sum_at(row)) { paste(row); return true; }
 			bool has_place;
 			@pool() { has_place = path_of(row).len > 0; };
 			if (has_place) { show_place(row); } else { run(row); }
 			return true;
 		case LETTER_C: // What is marked in the search field comes first
 			bool is_path = control && shift && app.view != SHORTCUTS && subject_of(row).has_place;
-			bool is_it = control && !shift && (file_at(row) || clip_at(row) || snippet_at(row)) && app.query.selected().len == 0;
+			bool is_it = control && !shift && (file_at(row) || clip_at(row) || snippet_at(row) || is_sum_at(row)) && app.query.selected().len == 0;
 			if (!is_path && !is_it) return edit_key(&app.query, key, control, shift);
 			if (is_path) { copy_path(row); } else { copy_it(row); }
 			return true;

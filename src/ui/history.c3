@@ -187,6 +187,12 @@ fn void paste(sz row, bool is_only_copied = false) => @pool()
 		app.clips.add(again);
 		write_line(again.line());
 	}
+	else if (is_sum_at(row))
+	{
+		p.kind = TEXT;
+		files::set_text(&p.text, app.sum.plain);
+		files::set_text(&p.path, "");
+	}
 	else
 	{
 		return;

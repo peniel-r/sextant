@@ -33,6 +33,7 @@ fn Subject subject_of(sz row) => @pool()
 	}
 	if (snippet_at(row)) s.kind = SNIPPET;
 	if (is_web_at(row)) s.kind = WEB;
+	if (is_sum_at(row)) s.kind = SUM;
 	s.has_place = !s.is_in_panel && path_of(row).len > 0;
 	return s;
 }
