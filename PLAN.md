@@ -38,6 +38,16 @@ Its name is **Sextant**. Approved and started on 2026-12-30.
 13. [x] **Icons of AppDesign**, from Oxygen: in the settings, the search field, our own rows, the clipboard, snippets, web search and messages. They are files beside the program; without them it draws the most important ones itself. Asked for later: they have the accent color of the theme or of Windows.
     Tried in light, dark and contrast at 100, 125, 150 and 200%, and without the files. Not tried yet: on a second screen with another scaling.
 
+Chosen on 2027-01-01 after comparing with Tinycast 0.23. Its code is under the AGPL, so only ideas come from there. All of it stays offline and within the budgets.
+
+14. [x] **Actions.** Ctrl+K or a right click shows what can be done with a result: show it in the Explorer, copy the file or its path, move it to the Recycle Bin, give an app a shortcut. The panel with all shortcuts moved to Ctrl+Shift+K.
+    Tried with simulated keys and clicks, and through UI Automation: every action but Open and Paste, which do what Enter does, a file that is missing, and the menu at 100, 150 and 200%. Not tried yet: a file that does not fit into the bin, network drives, files that arrive while the menu is open, and a screen reader read aloud.
+15. [ ] **Clipboard, continued.** Pin clips, show only one kind, and copy without pasting.
+16. [ ] **Placeholders in snippets.** Date, time, the clipboard, where the caret goes, and values that are asked for.
+17. [ ] **Calculator.** Numbers, units and dates while typing. No live currencies, as they need the network.
+18. [ ] **Windows itself.** Lock, sleep, volume and the like, and the pages of the Windows settings. What would be costly by mistake asks first.
+19. [ ] **Windows that are open.** Find one by its title and switch to it.
+
 ## Budgets that `check` enforces
 
 - Private memory under 50 MB: idle, with results, and while browsing the clipboard. My target for idle is 20 MB. On 2026-12-30: 6 MB hidden, 16 MB with results, 13 MB in a history of 3,000 clips with a 4K image.

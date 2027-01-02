@@ -35,6 +35,12 @@ fn void show_view(View view) => @pool() // What was typed and chosen stays
 	choose_place(place);
 }
 
+fn void show_shortcuts()
+{
+	if (!app_at(app.current)) app.query.init(""); // What was typed was for a file or the web, so it would find no app
+	show_view(SHORTCUTS);
+}
+
 // ---- Recording
 
 fn void record(sz row)

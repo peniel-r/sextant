@@ -232,6 +232,7 @@ fn void set_backdrop(Window window, Look* look) // As in backdrop.c of Brim
 // ---- The program
 
 fn String app_data() => known_folder({ 0x3EB685DB, 0x65F9, 0x4CF6, x"A03AE3EF65729F3D" }); // Temporary
+fn String windows_folder() => known_folder({ 0xF38BF404, 0x1D43, 0x42F2, x"930567DE0B28FC23" }); // Temporary
 fn String local_app_data() => known_folder({ 0xF1B32785, 0x6FBA, 0x4FCF, x"9D557B8E7F157091" }); // Stays on this PC
 
 fn String known_folder(Win32_KNOWNFOLDERID id) @private
@@ -407,14 +408,21 @@ fn Choice ask_tray(Window window) => @pool() // A menu of Windows (W8)
 	return (Choice)choice;
 }
 
-fn sz choose(Window window, String[] texts, sz now, int x, int y) => @pool() // From a menu that ends at this point of the window. -1: none
+enum Corner : (uint flags) // Of the menu, which is put at a point
+{
+	TOP_LEFT { 0 },
+	TOP_RIGHT { 8 },
+	BOTTOM_RIGHT { 8 | 0x20 },
+}
+
+// From a menu at this point of the window. -1: none. An empty text is a line between the others, and a key comes after a tab
+fn sz choose(Window window, String[] texts, sz now, int x, int y, Corner corner = TOP_RIGHT) => @pool()
 {
 	void* menu = create_menu();
 	defer destroy_menu(menu);
-	foreach (i, text : texts) append_menu(menu, i == now ? 8 : 0, (usz)i + 1, text.to_temp_wstring()!!);
+	foreach (i, text : texts) append_menu(menu, text.len == 0 ? 0x800 : i == now ? 8 : 0, (usz)i + 1, text.to_temp_wstring()!!);
 	Win32_POINT at = { x, y };
 	win32::clientToScreen(window, &at);
 	const uint RETURNS = 0x100;
-	const uint ENDS_THERE = 8;
-	return (sz)track_menu(menu, RETURNS | ENDS_THERE, at.x, at.y, 0, window, null) - 1;
+	return (sz)track_menu(menu, RETURNS | corner.flags, at.x, at.y, 0, window, null) - 1;
 }

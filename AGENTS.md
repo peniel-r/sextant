@@ -21,10 +21,10 @@ A launcher for Windows 11 in C3. Read [the design](docs/superpowers/specs/2026-1
 
 | | |
 | --- | --- |
-| `src/data` | Matching, what was picked, shortcuts, settings, files, `clips.c3`, `snippets.c3`, `typing.c3` the last letters typed, `svg.c3` which drawing of an icon fits. Knows nothing of windows. Every change needs a test |
+| `src/data` | Matching, what was picked, shortcuts, settings, files, `clips.c3`, `snippets.c3`, `typing.c3` the last letters typed, `actions.c3` what can be done with a result, `svg.c3` which drawing of an icon fits. Knows nothing of windows. Every change needs a test |
 | `src/look` | Colors and springs of AppDesign, and `themes.c3`, those of Brim. The `id` of a theme or backdrop is saved, so it never changes |
 | `src/render` | The only place that knows Direct2D. Interfaces are called by their slot; compare with the headers of the SDK |
-| `src/ui` | `app.c3` what the user does, `results.c3` files among the results, `panel.c3` shortcuts of apps, `history.c3` clips and pasting, `editor.c3` writing a snippet, `preferences.c3` the settings, `draw.c3` one frame, `widgets.c3`. `edit.c3` and `parts.c3` need no window |
+| `src/ui` | `app.c3` what the user does, `results.c3` files among the results, `deeds.c3` the menu of actions and doing them, `panel.c3` shortcuts of apps, `history.c3` clips and pasting, `editor.c3` writing a snippet, `preferences.c3` the settings, `draw.c3` one frame, `widgets.c3`. `edit.c3` and `parts.c3` need no window |
 | `icons/oxygen` | The symbolic icons, from `D:\repo\AppDesign\icons` with `take.ps1 -OneColor`. They stay files beside the program: that is what their license asks for. `ICON_FILES` in `widgets.c3` names them |
 | `src/win` | Windows: messages, tray, the apps and their icons, `index.c3` Windows Search, `everything.c3` Everything, if it is running, `clipboard.c3` reading and pasting, `pictures.c3` images in bands so that they never fill our memory, `keyboard.c3` the hook for CapsLock and keywords, `switch.c3` finding the window of an app, UI Automation |
 

@@ -35,6 +35,8 @@ struct State
 	Setting setting;  // The row that has the keyboard
 	Spring[2] knobs;  // Of the switches
 	bool wants_choice; // A menu has to open
+	bool wants_actions; // The same, with what can be done with the chosen one
+	Point actions_at;  // Where it was clicked. Left of the window: with the keyboard or the button
 	bool is_apart;    // For tests, next to an installed one
 	bool pretends_to_start;
 	bool takes_clips; // Tests leave the clipboard alone
@@ -405,14 +407,19 @@ fn void search_again(String place)
 
 fn void choose_place(String place)
 {
+	sz row = row_of(place);
+	if (row >= 0) choose(row);
+}
+
+fn sz row_of(String place) // -1: it is not among the results
+{
 	for (sz i = 0; i < app.found.len(); i++)
 	{
 		bool is_it;
 		@pool() { is_it = place_at(i) == place; };
-		if (!is_it) continue;
-		choose(i);
-		return;
+		if (is_it) return i;
 	}
+	return -1;
 }
 
 fn void choose(sz row)
@@ -492,7 +499,7 @@ fn void act(Part* part, bool by_mouse) // For the mouse and for screen readers
 		case OPEN: if (app.view == SETTINGS) { change(app.setting); } else { run(app.current); }
 		case SETTINGS: show_view(SETTINGS);
 		case SETTING: change((Setting)(int)part.value);
-		case SHORTCUTS: show_view(SHORTCUTS);
+		case SHORTCUTS: show_shortcuts();
 		case BACK: go_back();
 		case DELETE_ONE: delete_one(app.current);
 		case NEW: begin_editing(-1);
@@ -501,6 +508,7 @@ fn void act(Part* part, bool by_mouse) // For the mouse and for screen readers
 		case FIELD: if (app.view == EDIT) app.field = (Field)(int)part.value;
 		case REMOVE: remove_shortcut();
 		case CANCEL: end_recording();
+		case ACTIONS: want_actions();
 		default: break;
 	}
 	if (by_mouse && app.view == SETTINGS) app.is_moved = false; // No ring after a click (W3)
@@ -692,7 +700,7 @@ fn bool on_key(win::Key key, bool control, bool shift)
 			return true;
 		case LETTER_K:
 			if (!control) return false;
-			if (app.view == SHORTCUTS) { go_back(); } else { show_view(SHORTCUTS); }
+			if (!shift) { want_actions(); } else if (app.view == SHORTCUTS) { go_back(); } else { show_shortcuts(); }
 			return true;
 		default: break;
 	}
@@ -716,7 +724,17 @@ fn bool on_key(win::Key key, bool control, bool shift)
 			delete_one(row);
 			return true;
 		case ENTER:
-			if (control && clip_at(row)) { paste(row); } else { run(row); }
+			if (!control || app.view == SHORTCUTS) { run(row); return true; }
+			if (clip_at(row)) { paste(row); return true; }
+			bool has_place;
+			@pool() { has_place = path_of(row).len > 0; };
+			if (has_place) { show_place(row); } else { run(row); }
+			return true;
+		case LETTER_C: // What is marked in the search field comes first
+			bool is_path = control && shift && app.view != SHORTCUTS && subject_of(row).has_place;
+			bool is_file = control && !shift && file_at(row) && app.query.selected().len == 0;
+			if (!is_path && !is_file) return edit_key(&app.query, key, control, shift);
+			copy_to_clipboard(row, is_path ? ClipKind.TEXT : ClipKind.FILES);
 			return true;
 		case UP: row = row > 0 ? row - 1 : app.found.len() - 1; // Around at both ends
 		case DOWN: row = row + 1 < app.found.len() ? row + 1 : 0;

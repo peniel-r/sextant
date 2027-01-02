@@ -105,8 +105,8 @@ fn void set_up_shortcuts()
 {
 	sz missing = app::bind_shortcuts();
 	if (missing == 0) return;
-	const String ONE = "The shortcut of one app cannot be used, because something else has it. Ctrl+K in Sextant shows them.";
-	const String MANY = "The shortcuts of some apps cannot be used, because something else has them. Ctrl+K in Sextant shows them.";
+	const String ONE = "The shortcut of one app cannot be used, because something else has it. Ctrl+Shift+K in Sextant shows them.";
+	const String MANY = "The shortcuts of some apps cannot be used, because something else has them. Ctrl+Shift+K in Sextant shows them.";
 	win::notify(main_window.window, missing == 1 ? ONE : MANY);
 }
 
@@ -288,6 +288,7 @@ fn int run()
 		if (app::app.is_wanted) show_wanted();
 		if (app::app.paste.is_wanted) paste();
 		if (app::app.wants_choice) app::choose_value();
+		if (app::app.wants_actions) app::ask_what_to_do();
 		if (app::app.must_save) save();
 		if (m.is_visible && (app::app.is_dirty || app::app.is_moving))
 		{
@@ -359,6 +360,12 @@ fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM
 		case win::WM_EXPAND:
 			app::on_expand((sz)w);
 			return 0;
+		case win::WM_RECYCLED:
+			app::on_recycled((Recycled*)(uptr)l);
+			return 0;
+		case win::WM_CONTEXTMENU: // The menu key. A right click was handled already
+			app::want_actions();
+			return 0;
 		case win::WM_FILES:
 			app::on_files((Answer*)(uptr)l);
 			return 0;
@@ -393,6 +400,9 @@ fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM
 		case win32::WM_LBUTTONUP:
 			app::on_mouse_up(x, y);
 			win::release_capture();
+			return 0;
+		case win32::WM_RBUTTONUP:
+			app::on_right_click(x, y);
 			return 0;
 		case win32::WM_CAPTURECHANGED:
 			app::app.is_selecting = false;

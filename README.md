@@ -20,6 +20,7 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 
 - **Finds apps** from the Start menu and Microsoft Store — by fuzzy match, initials (`vsc`), or without accents — and learns what you pick for each query.
 - **Finds files and folders** through the Windows Search index, or automatically through [Everything](https://www.voidtools.com) when it is running for instant whole-drive results. Drag any file result straight into another app.
+- **Actions for every result** with <kbd>Ctrl</kbd>+<kbd>K</kbd> or a right click: show it in Explorer, copy the file or its path, move it to the Recycle Bin, or give an app a shortcut.
 - **Web search fallback** opens your query in your default browser with a selectable search engine (DuckDuckGo by default, plus Google, Brave Search, Bing, Kagi, Startpage, Wikipedia, GitHub, YouTube, or Off) — automatically first when nothing local matches, or web-only with `?`.
 - **Global shortcuts for apps**, including <kbd>CapsLock</kbd> combinations. Pressing an app's shortcut focuses its window if it is already open, or launches it.
 - **Clipboard history** for text, images, videos (still-frame preview), and file lists — kept locally for 90 days or up to 1 GB by default, with split-pane previews.
@@ -44,11 +45,14 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 | <kbd>Enter</kbd> | Launch app, open file/video, paste clip or snippet, or change setting |
 | `f` + <kbd>Space</kbd> | Search files and folders only (alias customizable in Settings) |
 | `?` + query | Search the web only with your chosen search engine |
-| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Open the App Shortcuts panel (<kbd>Enter</kbd> records a shortcut for the selected app) |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd>, right click or the menu key | Show what can be done with the selected result |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Show the selected file or app in Explorer |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> | Copy the selected file (if no text is selected in the search field) / copy its path |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> | Open the App Shortcuts panel (<kbd>Enter</kbd> records a shortcut for the selected app) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Open Settings (<kbd>←</kbd> and <kbd>→</kbd> cycle themes, backdrops, transparency, and text color live) |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>Ctrl</kbd>+<kbd>E</kbd> | In Snippets: create a new snippet or edit the selected one |
 | <kbd>Shift</kbd>+<kbd>Del</kbd> | Permanently delete the selected clip or snippet |
-| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Paste a copied video file (while <kbd>Enter</kbd> opens it in your player) or save in the snippet editor |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the clipboard or the snippet editor | Paste a copied video file (while <kbd>Enter</kbd> opens it in your player) or save in the snippet editor |
 | <kbd>Esc</kbd> | Return from a subview (saving snippet edits) or close the window |
 
 > [!NOTE]
@@ -85,7 +89,7 @@ App and file icons whose pixels lack `3:1` contrast against their row get a plat
 
 ## Clipboard and Snippets
 
-Type `clipboard` or `snippets` in the search bar to open either view, or assign dedicated global shortcuts to them via <kbd>Ctrl</kbd>+<kbd>K</kbd>.
+Type `clipboard` or `snippets` in the search bar to open either view, or assign dedicated global shortcuts to them via <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>.
 
 > [!IMPORTANT]
 > **Privacy & Storage**

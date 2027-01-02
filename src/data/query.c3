@@ -175,6 +175,14 @@ fn String name_of(String path) // A part of the path
 	return path;
 }
 
+fn String plain_path(String path) // Temporary, or a part of it. Windows puts something in front of a path that it has looked up
+{
+	const String NETWORK = `\\?\UNC\`;
+	const String LONG = `\\?\`;
+	if (path.starts_with(NETWORK)) return string::tformat(`\\%s`, path[NETWORK.len..]);
+	return path.starts_with(LONG) ? path[LONG.len..] : path;
+}
+
 fn String folder_of(String path, sz most) // Temporary. If it is long, only its end: that tells more
 {
 	String name = name_of(path);

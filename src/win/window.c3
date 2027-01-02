@@ -25,7 +25,9 @@ const uint WM_CLIP = 0x8009;     // The clipboard was read. w: its number, l: Cl
 const uint WM_PREVIEW = 0x800A;  // l: clipboard::Preview*
 const uint WM_NOT_PASTED = 0x800B; // The clipboard could not be had
 const uint WM_EXPAND = 0x800C;     // The keyword of a snippet was typed. w: its place in the list
+const uint WM_RECYCLED = 0x800D;   // l: shell::Recycled*
 const uint WM_CLIPBOARDUPDATE = 0x31D;
+const uint WM_CONTEXTMENU = 0x7B;
 
 constset Key : int
 {

@@ -1,6 +1,6 @@
 // Finds the window of an app and brings it to the front.
 module sextant::shell;
-import sextant::shortcuts, sextant::win, std::os::win32;
+import sextant::query, sextant::shortcuts, sextant::win, std::os::win32;
 
 struct PropertyKey @private { Win32_GUID set; uint id; }
 struct Variant @private { ushort type; ushort[3] reserved; void* value; void* more; }
@@ -102,6 +102,12 @@ fn String id_of_window(win::Window window) @private // Temporary. Empty if the p
 	defer clear_variant(&value);
 	const ushort TEXT = 31;
 	return value.type == TEXT && value.value ? (string::tfrom_wstring((WString)value.value) ?? "") : "";
+}
+
+fn String program_of_app(String app) // Temporary. As people write it. Empty for apps of the Store, and for what is no file
+{
+	String path = query::plain_path(path_of_app(app));
+	return path.len > 0 && exists(path) ? path : "";
 }
 
 fn String path_of_app(String app) @private // Temporary. Empty for apps of the Store

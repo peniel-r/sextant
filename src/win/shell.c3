@@ -298,15 +298,22 @@ fn bool open_url(String url) => @pool() // In the browser that the user has chos
 	return start(url, "");
 }
 
-fn bool start(String place, String folder) @private
+fn bool show_in_explorer(String path) => @pool() // Its folder, with it chosen
+{
+	return start(string::tformat(`%s\explorer.exe`, win::windows_folder()), "", string::tformat(`/select,"%s"`, path)); // A path has no quotes
+}
+
+fn bool start(String place, String folder, String parameters = "") @private
 {
 	const uint ANY_PROCESS = 0xFFFFFFFF;
 	WString? wide = place.to_temp_wstring();
 	WString? wide_folder = folder.to_temp_wstring();
+	WString? wide_parameters = parameters.to_temp_wstring();
 	if (catch wide) return false;
 	if (catch wide_folder) return false;
+	if (catch wide_parameters) return false;
 	allow_front(ANY_PROCESS); // The new window comes to the front
-	return (uptr)shell_execute(null, null, wide, null, folder.len > 0 ? wide_folder : (WString)null, 1) > 32;
+	return (uptr)shell_execute(null, null, wide, parameters.len > 0 ? wide_parameters : (WString)null, folder.len > 0 ? wide_folder : (WString)null, 1) > 32;
 }
 
 fn bool exists(String path) => @pool()
@@ -314,6 +321,82 @@ fn bool exists(String path) => @pool()
 	WString? wide = path.to_temp_wstring();
 	if (catch wide) return false;
 	return attributes_of(wide) != 0xFFFFFFFF;
+}
+
+// ---- The Recycle Bin
+
+extern fn int create_instance(Win32_GUID* type, void* outer, uint context, Win32_GUID* id, void** out) @cname("CoCreateInstance") @private;
+const Win32_GUID FILE_OPERATION @private = { 0x3ad05575, 0x8857, 0x4850, x"927711b85bdb8e09" };
+const Win32_GUID ID_OPERATION @private = { 0x947aab5f, 0x0a5c, 0x4c13, x"b4d64bf7836fc9f8" };
+alias SetFlags @private = fn int(void*, uint);
+alias DeleteItem @private = fn int(void*, void*, void*);
+alias Perform @private = fn int(void*);
+alias WasAborted @private = fn int(void*, Win32_BOOL*);
+
+enum Recycling { DONE, STOPPED, FAILED }
+
+struct Recycled
+{
+	String path; // Owned
+	Recycling result;
+}
+
+struct RecycleJob @private { win::Window window; Recycled* answer; }
+
+fn void free_recycled(Recycled* one)
+{
+	files::set_text(&one.path, "");
+	mem::free(one);
+}
+
+fn bool start_recycling(win::Window window, String path) // Comes back as WM_RECYCLED. A large folder takes a while
+{
+	RecycleJob* job = mem::new(RecycleJob);
+	*job = { window, mem::new(Recycled) };
+	files::set_text(&job.answer.path, path);
+	Thread thread;
+	if (catch thread.create(&recycle_on_thread, job))
+	{
+		free_recycled(job.answer);
+		mem::free(job);
+		return false;
+	}
+	thread.detach();
+	return true;
+}
+
+fn int recycle_on_thread(void* data) @private
+{
+	RecycleJob* job = data;
+	defer mem::free(job);
+	co_initialize(null, 2);
+	defer co_uninitialize();
+	@pool_init(mem, THREAD_POOL) { job.answer.result = recycle(job.answer.path); };
+	if (!win32::postMessageW(job.window, win::WM_RECYCLED, 0, (Win32_LPARAM)(uptr)job.answer)) free_recycled(job.answer);
+	return 0;
+}
+
+fn Recycling recycle(String path) // Windows asks before it deletes what does not fit into the bin, or if the user wants to be asked always
+{
+	const uint IN_PROCESS = 1;
+	const uint UNDO = 0x40;
+	const uint WARNS_IF_LOST = 0x4000;
+	const uint RECYCLES = 0x80000;
+	void* item;
+	void* operation;
+	WString? wide = path.to_temp_wstring();
+	if (catch wide) return FAILED;
+	if (item_from_name(wide, null, &&ID_ITEM, &item) < 0) return FAILED;
+	defer release(item);
+	if (create_instance(&&FILE_OPERATION, null, IN_PROCESS, &&ID_OPERATION, &operation) < 0) return FAILED;
+	defer release(operation);
+	if (call(operation, 5, SetFlags, UNDO | WARNS_IF_LOST | RECYCLES) < 0) return FAILED; // Never without them
+	if (call(operation, 18, DeleteItem, item, null) < 0) return FAILED;
+	int result = call(operation, 21, Perform);
+	Win32_BOOL is_stopped;
+	call(operation, 22, WasAborted, &is_stopped);
+	if (is_stopped) return STOPPED;
+	return result >= 0 && !exists(path) ? DONE : FAILED;
 }
 
 // ---- Dragging

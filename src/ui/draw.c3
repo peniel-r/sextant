@@ -260,7 +260,6 @@ fn void draw_footer(Box box)
 	bool has_one = app.found.len() > 0;
 	if (app.view == SEARCH)
 	{
-		x = footer_button(SHORTCUTS, x, false, box, "Shortcuts", "Ctrl+K");
 		x = footer_button(SETTINGS, x, false, box, "Settings", "Ctrl+,");
 	}
 	else
@@ -282,6 +281,7 @@ fn void draw_footer(Box box)
 		right = footer_button(OPEN, right, true, box, pastes ? "Paste" : app.view == SHORTCUTS ? "Record" : "Open", "Enter");
 		if (is_video) right = footer_button(PASTE, right, true, box, "Paste", "Ctrl+Enter");
 	}
+	if (offers_actions()) right = footer_button(ACTIONS, right, true, box, "Actions", "Ctrl+K");
 	if (app.trouble.len > 0) message({ x + 8, box.y + 6, right - x - 16, box.height - 12 }, app.trouble, p.negative);
 }
 
