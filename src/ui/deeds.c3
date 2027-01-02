@@ -37,7 +37,7 @@ fn Subject subject_of(sz row) => @pool()
 	return s;
 }
 
-fn bool offers_actions() => app.view == SEARCH || (app.found.len() > 0 && app.view != EDIT && app.view != SETTINGS);
+fn bool offers_actions() => app.view == SEARCH || (app.found.len() > 0 && !is_writing() && app.view != SETTINGS);
 fn bool has_actions() => !app.recording.is_on && offers_actions();
 
 fn void want_actions(Point at = FROM_THE_FOOTER) // The menu waits for the user, and a message of Windows must not
@@ -150,6 +150,7 @@ fn void copy_to_clipboard(sz row, ClipKind kind) => @pool() // The file itself, 
 		report("It could not be put on the clipboard");
 		return;
 	}
+	app.has_put_snippet = false;
 	if (File* file = file_at(row)) learn(file);
 	report("");
 	close();

@@ -1,6 +1,6 @@
 // The history of the clipboard: keeping it, its files, and pasting. Snippets are pasted here, too.
 module sextant::app;
-import sextant::clipboard, sextant::clips, sextant::files, sextant::look, sextant::match, sextant::pictures, sextant::render, sextant::shell, sextant::snippets, sextant::ui, sextant::win;
+import sextant::clipboard, sextant::clips, sextant::files, sextant::look, sextant::match, sextant::pictures, sextant::placeholders, sextant::render, sextant::shell, sextant::snippets, sextant::ui, sextant::win;
 import std::collections::list, std::io, std::math;
 
 const float SPLIT = 272; // Width of the list next to a preview
@@ -12,6 +12,7 @@ struct Paste // What the window still has to do
 	ClipKind kind;
 	String text; // Owned, as is the path of the file that has it, if there is one
 	String path;
+	sz left; // The caret, after it was pasted
 }
 
 fn String clip_path(Clip* clip) => string::tformat(`%s\%s`, app.clip_folder, clip.file()); // Temporary
@@ -160,9 +161,14 @@ fn void paste(sz row, bool is_only_copied = false) => @pool()
 	Paste* p = &app.paste;
 	if (Snippet* one = snippet_at(row))
 	{
-		p.kind = TEXT;
-		files::set_text(&p.text, one.text);
-		files::set_text(&p.path, "");
+		if (placeholders::asked(one.text).len == 0)
+		{
+			paste_text(fill_in(one.text, {}), is_only_copied);
+			return;
+		}
+		begin_asking(one, is_only_copied);
+		show_view(ASK);
+		return;
 	}
 	else if (Clip* clip = clip_at(row))
 	{
@@ -185,8 +191,10 @@ fn void paste(sz row, bool is_only_copied = false) => @pool()
 	{
 		return;
 	}
+	p.left = 0;
 	p.is_wanted = true;
 	p.is_only_copied = is_only_copied;
+	app.has_put_snippet = false;
 }
 
 fn void open_clip(Clip* clip) => @pool() // A video does not play here: that alone would need all of our memory

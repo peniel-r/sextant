@@ -1,9 +1,9 @@
 // The panel with the shortcuts of apps, recording one, and what happens when it is pressed.
 module sextant::app;
-import sextant::files, sextant::keys, sextant::look, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win;
+import sextant::files, sextant::keys, sextant::look, sextant::placeholders, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win;
 import sextant::clipboard, sextant::clips, sextant::snippets, std::collections::list, std::math;
 
-enum View { SEARCH, SHORTCUTS, CLIPBOARD, SNIPPETS, EDIT, SETTINGS }
+enum View { SEARCH, SHORTCUTS, CLIPBOARD, SNIPPETS, EDIT, SETTINGS, ASK }
 
 const int OPEN_ID = 1;        // Of the shortcut that opens the window
 const int FIRST_ID = 100;     // Of the shortcuts that Windows finds
@@ -24,13 +24,13 @@ fn void show_view(View view) => @pool() // What was typed and chosen stays
 {
 	if (view == app.view) return;
 	String place = place_at(app.current);
-	bool is_back = view == app.home || app.view == EDIT;
+	bool is_back = view == app.home || is_writing();
 	app.view = view;
 	app.filter = ALL;
 	app.slide.set(is_back ? -VIEW_WAY : VIEW_WAY); // Deeper comes from the right
 	app.slide.aim(0, look::seconds_for(VIEW_WAY, app.look.is_animated));
 	app.is_dirty = true;
-	if (view == EDIT) return; // The list stays as it is below it
+	if (is_writing()) return; // The list stays as it is below it
 	if (view == SETTINGS) enter_settings();
 	search();
 	choose_place(place);
@@ -148,7 +148,16 @@ fn void on_expand(sz at) => @pool() // Its last letter did not arrive, the other
 	sz letters;
 	foreach (c : one.keyword) if ((c & 0xC0) != 0x80) letters++;
 	for (sz i = 1; i < letters; i++) win::tap(BACKSPACE_KEY);
-	clipboard::start_pasting(app.window, win::front(), TEXT, one.text, "");
+	if (placeholders::asked(one.text).len > 0)
+	{
+		begin_asking(one, false);
+		app.wanted_view = ASK;
+		app.is_wanted = true;
+		return;
+	}
+	Filled filled = fill_in(one.text, {});
+	app.has_put_snippet = true;
+	clipboard::start_pasting(app.window, win::front(), TEXT, filled.text, "", filled.after);
 }
 
 fn bool bind_opener() // The shortcut that opens the window. False if it could not be had

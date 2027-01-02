@@ -1,7 +1,7 @@
 // What the window shows and what the user does with it. frame() draws everything and lists its parts; the functions named
 // on_... get what the user does. Nothing here waits.
 module sextant::app;
-import sextant::edit, sextant::files, sextant::look, sextant::match, sextant::picks, sextant::render, sextant::settings;
+import sextant::edit, sextant::files, sextant::look, sextant::match, sextant::picks, sextant::placeholders, sextant::render, sextant::settings;
 import sextant::clips, sextant::index, sextant::keys, sextant::query, sextant::snippets, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win, std::collections::list, std::math, std::sort;
 
 const float WIDTH = 680;
@@ -42,6 +42,7 @@ struct State
 	bool takes_clips; // Tests leave the clipboard alone
 	bool listens;     // To the clipboard
 	Picks picks;
+	bool has_put_snippet; // On the clipboard, as the last of what we have put there
 	bool has_picked; // Something has to be saved when the window closes
 	Shortcuts shortcuts;
 	bool must_save;  // The shortcuts and the snippets, at once
@@ -56,7 +57,9 @@ struct State
 	Point preview_size;
 	bool waits_for_preview;
 	Snippets snippets;
-	Edit[3] fields;     // Of the snippet that is written
+	Edit[placeholders::MOST_ASKED] fields; // Of the snippet that is written, or the values for one
+	Asking asking;
+	bool wants_placeholder; // A menu has to open
 	Field field;        // The one that has the keyboard
 	sz editing;         // Its place in the list. -1: a new one
 	Box content_box;
@@ -148,7 +151,7 @@ fn void stop()
 	app.clips.free();
 	app.snippets.free();
 	foreach (&edit : app.fields) edit.free();
-	foreach (text : (String*[]) { &app.trouble, &app.wanted, &app.answered, &app.dragged, &app.clip_folder, &app.paste.text, &app.paste.path, &app.recording.app, &app.recording.name, &app.recording.problem }) files::set_text(text, "");
+	foreach (text : (String*[]) { &app.trouble, &app.wanted, &app.answered, &app.dragged, &app.clip_folder, &app.paste.text, &app.paste.path, &app.asking.text, &app.asking.name, &app.recording.app, &app.recording.name, &app.recording.problem }) files::set_text(text, "");
 	app = {};
 }
 
@@ -508,7 +511,9 @@ fn void act(Part* part, bool by_mouse) // For the mouse and for screen readers
 		case NEW: begin_editing(-1);
 		case EDIT: edit_current();
 		case PASTE: paste(app.current);
-		case FIELD: if (app.view == EDIT) app.field = (Field)(int)part.value;
+		case FILL_IN: finish_asking();
+		case PLACEHOLDER: app.wants_placeholder = true;
+		case FIELD: if (is_writing()) app.field = (Field)(int)part.value;
 		case REMOVE: remove_shortcut();
 		case CANCEL: end_recording();
 		case ACTIONS: want_actions();
@@ -533,6 +538,10 @@ fn void go_back() // Closes the window where it began
 	{
 		close();
 	}
+	else if (app.view == ASK)
+	{
+		show_view(app.asking.from);
+	}
 	else
 	{
 		if (app.view != SHORTCUTS) app.query.init("");
@@ -543,7 +552,7 @@ fn void go_back() // Closes the window where it began
 fn ulong focus() // What the keyboard is at. The field keeps the keys, but the chosen row is what matters
 {
 	if (app.recording.is_on) return ui::id_of(RECORDING);
-	if (app.view == EDIT) return ui::id_of(FIELD, app.field.ordinal);
+	if (is_writing()) return ui::id_of(FIELD, (int)app.field);
 	if (app.view == SETTINGS) return ui::id_of(SETTING, app.setting.ordinal);
 	if (app.is_moved && app.found.len() > 0) return ui::id_of(RESULT, app.current);
 	return ui::id_of(FIELD);
@@ -557,9 +566,9 @@ fn bool on_mouse_move(float x, float y) // Whether something has to be drawn
 	app.mouse_y = y;
 	if (app.is_selecting)
 	{
-		if (app.view == EDIT)
+		if (is_writing())
 		{
-			app.fields[app.field.ordinal].place(field_position(x, y), true);
+			app.fields[(int)app.field].place(field_position(x, y), true);
 			return true;
 		}
 		app.query.place(query_position(x), true);
@@ -603,14 +612,14 @@ fn void on_mouse_down(float x, float y, bool is_double)
 		app.pressed_at = { x, y };
 	}
 	if (!part || part.action != FIELD) return;
-	if (app.view == EDIT)
+	if (is_writing())
 	{
 		if (app.field != (Field)(int)part.value) // Its text is only in place after the next frame
 		{
 			app.field = (Field)(int)part.value;
 			return;
 		}
-		Edit* edit = &app.fields[app.field.ordinal];
+		Edit* edit = &app.fields[(int)app.field];
 		if (is_double) { edit.select_word(field_position(x, y)); return; }
 		edit.place(field_position(x, y), win::is_down(SHIFT));
 		app.is_selecting = true;
@@ -651,15 +660,15 @@ fn void on_wheel(float lines)
 		app.is_dirty = true;
 		return;
 	}
-	if (!app.recording.is_on) scroll_to(app.scroll.target - lines * 3 * ((app.view == SETTINGS ? SETTING_ROW : ROW) + GAP));
+	if (!app.recording.is_on && app.view != ASK) scroll_to(app.scroll.target - lines * 3 * ((app.view == SETTINGS ? SETTING_ROW : ROW) + GAP));
 }
 
 fn void on_text(String text)
 {
 	if (app.recording.is_on) return;
-	if (app.view == EDIT)
+	if (is_writing())
 	{
-		app.fields[app.field.ordinal].insert(text, true);
+		app.fields[(int)app.field].insert(text, true);
 		app.is_dirty = true;
 		return;
 	}
@@ -694,6 +703,7 @@ fn bool on_key(win::Key key, bool control, bool shift)
 		if ((key == DELETE || key == BACKSPACE) && app.shortcuts.of_app(app.recording.app)) remove_shortcut();
 		return true;
 	}
+	if (app.view == ASK) return on_asking_key(key, control, shift);
 	if (app.view == EDIT) return on_editor_key(key, control, shift);
 	bool is_list_of_ours = app.view == CLIPBOARD || app.view == SNIPPETS;
 	sz row = app.current;

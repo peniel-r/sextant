@@ -214,6 +214,16 @@ fn void press_paste() // Ctrl+V, whatever is still held down
 	send_input(count, &inputs, Input::size);
 }
 
+fn void go_left(sz times) // With the arrow key
+{
+	const uint KEYBOARD = 1;
+	const uint ARROW = 1; // And not the 4 of the number pad
+	const uint UP = 2;
+	const ushort LEFT_KEY = 0x25;
+	Input[2] inputs = { { .type = KEYBOARD, .key = LEFT_KEY, .flags = ARROW, .tag = OURS }, { .type = KEYBOARD, .key = LEFT_KEY, .flags = ARROW | UP, .tag = OURS } };
+	for (sz i = 0; i < times; i++) send_input(2, &inputs, Input::size);
+}
+
 fn void tap(ushort key) // Down and up
 {
 	const uint KEYBOARD = 1;

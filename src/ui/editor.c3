@@ -4,7 +4,7 @@ module sextant::app;
 import sextant::edit, sextant::look, sextant::render, sextant::snippets, sextant::ui, sextant::win, std::math;
 
 const Style WRITING = { .size = 14, .wraps = true };
-enum Field { NAME, KEYWORD, CONTENT }
+constset Field : int { NAME = 0, KEYWORD = 1, CONTENT = 2 } // Of a snippet. When values are asked for, just a number
 
 fn void begin_editing(sz at) // -1: a new one
 {
@@ -45,7 +45,7 @@ fn void leave_editor()
 	app.is_moved = true;
 }
 
-fn Edit* edit_of(long field) => app.view == EDIT ? &app.fields[math::clamp(field, 0L, 2L)] : app.view == SETTINGS ? &app.fields[0] : &app.query; // Of a part, for screen readers
+fn Edit* edit_of(long field) => is_writing() ? &app.fields[math::clamp(field, 0L, app.fields.len - 1)] : app.view == SETTINGS ? &app.fields[0] : &app.query; // Of a part, for screen readers
 
 fn String problem_of_keyword() // Empty if there is none
 {
@@ -55,16 +55,18 @@ fn String problem_of_keyword() // Empty if there is none
 	return other >= 0 && other != app.editing ? "Another snippet has this keyword" : "";
 }
 
+fn bool is_writing() => app.view == EDIT || app.view == ASK; // In one of several fields
+
 fn bool on_editor_key(win::Key key, bool control, bool shift)
 {
-	Edit* edit = &app.fields[app.field.ordinal];
+	Edit* edit = &app.fields[(int)app.field];
 	switch (key)
 	{
 		case ESCAPE:
 			leave_editor();
 			return true;
 		case TAB:
-			app.field = (Field)((app.field.ordinal + (shift ? 2 : 1)) % 3);
+			app.field = (Field)(((int)app.field + (shift ? 2 : 1)) % 3);
 			return true;
 		case ENTER:
 			if (control)
@@ -77,7 +79,7 @@ fn bool on_editor_key(win::Key key, bool control, bool shift)
 			}
 			else
 			{
-				app.field = (Field)(app.field.ordinal + 1);
+				app.field = (Field)((int)app.field + 1);
 			}
 			return true;
 		case UP:
@@ -88,10 +90,12 @@ fn bool on_editor_key(win::Key key, bool control, bool shift)
 			}
 			else
 			{
-				app.field = (Field)math::clamp((int)app.field.ordinal + (key == DOWN ? 1 : -1), 0, 2);
+				app.field = (Field)math::clamp((int)app.field + (key == DOWN ? 1 : -1), 0, 2);
 			}
 			return true;
 		case LETTER_K:
+			if (control && !shift) app.wants_placeholder = true;
+			return control;
 		case LETTER_N:
 		case LETTER_E: return false;
 		default: return edit_key(edit, key, control, shift);
@@ -113,9 +117,9 @@ fn void move_line(Edit* edit, int lines, bool selects)
 
 fn sz field_position(float x, float y) // In the field that the mouse is over
 {
-	Edit* edit = &app.fields[app.field.ordinal];
+	Edit* edit = &app.fields[(int)app.field];
 	String text = edit.str();
-	if (app.field != CONTENT) return edit::byte_of(text, render::position_at(text, QUERY_STYLE, 100000, x - app.query_box.x + app.query_scroll, 5));
+	if (app.view != EDIT || app.field != CONTENT) return edit::byte_of(text, render::position_at(text, QUERY_STYLE, 100000, x - app.query_box.x + app.query_scroll, 5));
 	return edit::byte_of(text, render::position_at(text, WRITING, app.content_box.width, x - app.content_box.x, y - app.content_box.y + app.content_scroll));
 }
 
@@ -128,18 +132,18 @@ fn void draw_editor(Box box)
 	float width = box.width - 28;
 	String problem = problem_of_keyword();
 	render::text("Keyword", { x, box.y + 12, 80, 36 }, p.muted);
-	draw_line_field(KEYWORD, { x + 80, box.y + 12, 200, 36 }, "Keyword", "For example ;mail");
+	draw_line_field((int)Field.KEYWORD, { x + 80, box.y + 12, 200, 36 }, "Keyword", "For example ;mail");
 	if (problem.len > 0) message({ x + 292, box.y + 14, width - 292, 32 }, problem, p.negative);
 	render::text("Text", { x, box.y + 60, 80, 36 }, p.muted);
 	draw_content({ x + 80, box.y + 60, width - 80, box.height - 72 });
 }
 
-fn void draw_line_field(Field field, Box box, String name, String hint)
+fn void draw_line_field(int field, Box box, String name, String hint)
 {
-	add_part({ .action = FIELD, .value = field.ordinal, .role = FIELD, .box = box, .takes_focus = true }, name);
-	draw_well(box, app.field == field);
-	Edit* edit = &app.fields[field.ordinal];
-	draw_line(edit, { box.x + 10, box.y + 2, box.width - 20, box.height - 4 }, hint, &app.look.solid, app.field == field);
+	add_part({ .action = FIELD, .value = field, .role = FIELD, .box = box, .takes_focus = true }, name);
+	draw_well(box, (int)app.field == field);
+	Edit* edit = &app.fields[field];
+	draw_line(edit, { box.x + 10, box.y + 2, box.width - 20, box.height - 4 }, hint, &app.look.solid, (int)app.field == field);
 }
 
 fn void draw_well(Box box, bool has_focus)
@@ -153,7 +157,7 @@ fn void draw_content(Box box)
 {
 	Palette* p = &app.look.solid;
 	bool has_focus = app.field == CONTENT;
-	add_part({ .action = FIELD, .value = Field.CONTENT.ordinal, .role = FIELD, .box = box, .takes_focus = true }, "Text");
+	add_part({ .action = FIELD, .value = (int)Field.CONTENT, .role = FIELD, .box = box, .takes_focus = true }, "Text");
 	draw_well(box, has_focus);
 	Box inner = { box.x + 10, box.y + 8, box.width - 20, box.height - 16 };
 	app.content_box = inner;

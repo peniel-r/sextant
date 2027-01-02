@@ -222,6 +222,8 @@ fn void show_wanted() // A shortcut of our own. The same one closes it again
 	if (!app::app.is_open)
 	{
 		show(view);
+		// Nobody has pressed a shortcut for it, so Windows may leave the other window in front
+		if (view == ASK && !main_window.is_quiet && win::front() != main_window.window) shell::bring_to_front(main_window.window);
 		return;
 	}
 	if (app::app.view == view && app::app.home == view)
@@ -244,7 +246,7 @@ fn void paste() // The window goes away first, so that the other one has the key
 	app::app.shown = 0;
 	hide_if_done();
 	if (app::app.previous) shell::bring_to_front(app::app.previous);
-	if (!clipboard::start_pasting(m.window, p.is_only_copied ? null : app::app.previous, p.kind, p.text, p.path)) tell_not_pasted();
+	if (!clipboard::start_pasting(m.window, p.is_only_copied ? null : app::app.previous, p.kind, p.text, p.path, p.left)) tell_not_pasted();
 }
 
 fn void tell_not_pasted() => win::notify(main_window.window, "It could not be put on the clipboard. Another app may be using it");
@@ -288,6 +290,7 @@ fn int run()
 		if (app::app.is_wanted) show_wanted();
 		if (app::app.paste.is_wanted) paste();
 		if (app::app.wants_choice) app::choose_value();
+		if (app::app.wants_placeholder) app::choose_placeholder();
 		if (app::app.wants_filter) app::choose_filter();
 		if (app::app.wants_actions) app::ask_what_to_do();
 		if (app::app.must_save) save();

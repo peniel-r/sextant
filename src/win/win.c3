@@ -97,6 +97,33 @@ fn String when(long at) // Temporary. As people here write it
 	return string::tformat("%s, %s", string::tfrom_wstring((WString)&text) ?? "", clock);
 }
 
+extern fn Win32_BOOL to_file_time(SystemTime* parts, ulong* time) @cname("SystemTimeToFileTime") @private;
+
+fn String date_in(int days, String format) // Temporary. From today. The short one of this PC without a format. Empty if it makes no sense
+{
+	SystemTime day = local_time(now());
+	ulong time;
+	if (!to_file_time(&day, &time)) return "";
+	time += (ulong)((long)days * 86400 * (long)SECOND);
+	if (!parts_of_time(&time, &day)) return "";
+	Char16[200] text;
+	WString? wide = format.to_temp_wstring();
+	if (catch wide) return "";
+	if (date_text(null, 0, &day, format.len > 0 ? (void*)wide : null, &text, text.len, null) == 0) return "";
+	return string::tfrom_wstring((WString)&text) ?? "";
+}
+
+fn String time_now(String format) // Temporary, as above
+{
+	const uint WITHOUT_SECONDS = 2;
+	SystemTime time = local_time(now());
+	Char16[200] text;
+	WString? wide = format.to_temp_wstring();
+	if (catch wide) return "";
+	if (time_text(null, format.len > 0 ? 0 : WITHOUT_SECONDS, &time, format.len > 0 ? (void*)wide : null, &text, text.len) == 0) return "";
+	return string::tfrom_wstring((WString)&text) ?? "";
+}
+
 // ---- How the user has set up Windows
 
 struct Look

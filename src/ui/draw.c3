@@ -50,14 +50,21 @@ fn void draw_header(Box box)
 	Box well = { box.x + 10, box.y + 10, box.width - 20, 36 };
 	switch (app.view)
 	{
-		case EDIT: draw_line_field(NAME, well, "Name", "Name of the snippet");
-		case SETTINGS:
-			add_part({ .role = TEXT, .box = well }, "Settings");
-			draw_icon(SLIDERS, { box.x + 18, box.y, 24, box.height }, app.look.palette.icon);
-			render::text("Settings", { box.x + 48, well.y, well.width - 38, well.height }, app.look.palette.text, { .size = 16, .is_strong = true });
+		case EDIT: draw_line_field((int)Field.NAME, well, "Name", "Name of the snippet");
+		case ASK: draw_title(box, SNIPPET, app.asking.name);
+		case SETTINGS: draw_title(box, SLIDERS, "Settings");
 		default: draw_query(box);
 	}
 	render::fill({ box.x, box.bottom() - hair(), box.width, hair() }, app.look.palette.hairline);
+}
+
+fn void draw_title(Box box, IconKind icon, String text)
+{
+	Palette* p = &app.look.palette;
+	Box line = { box.x + 48, box.y + 10, box.width - 62, 36 };
+	add_part({ .role = TEXT, .box = line }, text);
+	draw_icon(icon, { box.x + 18, box.y, 24, box.height }, p.icon);
+	render::text(text, line, p.text, { .size = 16, .is_strong = true });
 }
 
 fn void draw_query(Box box) // On the surface of the list, without a well of its own (against M3)
@@ -113,6 +120,11 @@ fn void draw_middle(Box box)
 	if (app.view == EDIT)
 	{
 		draw_editor(box);
+		return;
+	}
+	if (app.view == ASK)
+	{
+		draw_asking(box);
 		return;
 	}
 	if (app.view == SETTINGS)
@@ -281,7 +293,9 @@ fn void draw_footer(Box box)
 	{
 		right = footer_button(OPEN, right, true, box, is_switch(app.setting) ? (is_on(app.setting) ? "Turn off" : "Turn on") : "Change", "Enter");
 	}
-	if (app.view != EDIT && has_one)
+	if (app.view == EDIT) right = footer_button(PLACEHOLDER, right, true, box, "Insert a placeholder", "Ctrl+K");
+	if (app.view == ASK) right = footer_button(FILL_IN, right, true, box, app.asking.is_only_copied ? "Copy" : "Paste", is_last_value() ? "Enter" : "Ctrl+Enter");
+	if (!is_writing() && has_one)
 	{
 		Clip* clip = clip_at(app.current);
 		bool is_video = clip && clip.is_video();

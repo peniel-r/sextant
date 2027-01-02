@@ -27,6 +27,8 @@ uint last_read; // The number of what was read last. Windows counts all changes
 
 fn bool has_news(win::Window window) => clipboard_number() != last_read && clipboard_owner() != window; // Not of what we have put there
 
+fn bool is_ours(win::Window window) => clipboard_owner() == window; // What is on it now
+
 fn uint format_of(String name) @private => @pool() { return named_format(name.to_temp_wstring()!!); }
 
 // Another program may have it for a moment. Never without a window: if both have none, Windows lets both in, but only one
@@ -271,14 +273,16 @@ fn int preview_on_thread(void* data) @private
 
 // ---- Pasting
 
-struct PasteJob @private { win::Window window; win::Window into; ClipKind kind; String text; String path; }
+const sz FARTHEST @private = 2000; // Steps of the caret. More would take too long to watch
+
+struct PasteJob @private { win::Window window; win::Window into; ClipKind kind; String text; String path; sz left; }
 
 // Puts it on the clipboard. As soon as the other window is in front, presses Ctrl+V there. `text` is what to paste, or
-// `path` the file with it
-fn bool start_pasting(win::Window window, win::Window into, ClipKind kind, String text, String path)
+// `path` the file with it. Then the caret goes `left` so many times
+fn bool start_pasting(win::Window window, win::Window into, ClipKind kind, String text, String path, sz left = 0)
 {
 	PasteJob* job = mem::new(PasteJob);
-	*job = { window, into, kind, text.copy(mem), path.copy(mem) };
+	*job = { window, into, kind, text.copy(mem), path.copy(mem), left };
 	Thread thread;
 	if (catch thread.create(&paste_on_thread, job))
 	{
@@ -313,6 +317,9 @@ fn int paste_on_thread(void* data) @private
 	if (!job.into || front_window() != job.into) return 0; // Better nothing than into the wrong window
 	win32::sleep(30); // Its focus goes to the right place after it is in front
 	win::press_paste();
+	if (job.left == 0 || job.left > FARTHEST) return 0;
+	win32::sleep(100); // Some programs paste a moment after the key
+	if (front_window() == job.into) win::go_left(job.left);
 	return 0;
 }
 

@@ -24,7 +24,7 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 - **Web search fallback** opens your query in your default browser with a selectable search engine (DuckDuckGo by default, plus Google, Brave Search, Bing, Kagi, Startpage, Wikipedia, GitHub, YouTube, or Off) — automatically first when nothing local matches, or web-only with `?`.
 - **Global shortcuts for apps**, including <kbd>CapsLock</kbd> combinations. Pressing an app's shortcut focuses its window if it is already open, or launches it.
 - **Clipboard history** for text, images, videos (still-frame preview), and file lists — kept locally for 90 days or up to 1 GB by default, with split-pane previews. Pin what you need again and again, or show only text, links, images or files.
-- **Snippets** for reusable text blocks, searchable by name or keyword, with optional live keyword expansion as you type in any app.
+- **Snippets** for reusable text blocks, searchable by name or keyword, with optional live keyword expansion as you type in any app, and placeholders for dates, the clipboard and values it asks you for.
 - **21 built-in themes** from Brim, with Windows 11 Acrylic, Glass, and Mica backdrops, adjustable transparency, and automatic contrast enforcement.
 - **Tiny and idle when unused**: ~500 KB static binary, Direct2D + DirectComposition rendering with no timers, 0% idle CPU between interactions, and strictly under [50 MB of private memory](budgets.json).
 - **Private by design**: no accounts, no telemetry, no extensions, and **no network access**. Password-manager clips marked as private are never stored.
@@ -49,6 +49,7 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Show the selected file or app in Explorer |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> | Copy the selected file, clip or snippet without pasting it (if no text is selected in the search field) / copy the path of a file |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> / <kbd>Ctrl</kbd>+<kbd>F</kbd> | In the clipboard history: pin the selected clip to the top, or unpin it / show only one kind |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> in the snippet editor | Insert a placeholder |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> | Open the App Shortcuts panel (<kbd>Enter</kbd> records a shortcut for the selected app) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Open Settings (<kbd>←</kbd> and <kbd>→</kbd> cycle themes, backdrops, transparency, and text color live) |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>Ctrl</kbd>+<kbd>E</kbd> | In Snippets: create a new snippet or edit the selected one |
@@ -102,6 +103,17 @@ Type `clipboard` or `snippets` in the search bar to open either view, or assign 
 - **Limits:** Plain text is pasted without rich formatting. Texts over 8 MB are skipped, and fuzzy search scans the first 1,000 bytes of each clip. Copied files are stored as paths rather than duplicated payloads, so deleted files can no longer be pasted.
 - **Pinned clips** are never deleted for their age or for space, and take none from the others. Only <kbd>Shift</kbd>+<kbd>Del</kbd>, or keeping **Nothing**, deletes them.
 - **Videos:** Copied video files display a decoded still frame in the preview pane (inline playback is intentionally omitted to stay under the [50 MB memory budget](docs/superpowers/specs/2026-12-30-sextant-design.md#measured-before-the-start)).
+- **Placeholders in snippets:** <kbd>Ctrl</kbd>+<kbd>K</kbd> in the snippet editor inserts one. Anything else in braces is pasted as it is written.
+
+  | Placeholder | Becomes |
+  | --- | --- |
+  | `{date}`, `{time}`, `{day}` | The date, the time and the day of the week, as Windows writes them |
+  | `{date+7}`, `{date-1}`, `{day+1}` | The same, so many days later or earlier |
+  | `{date:yyyy-MM-dd}`, `{time:HH:mm}` | In a [format](https://learn.microsoft.com/windows/win32/intl/day--month--year--and-era-format-pictures) of your own, also as `{date+7:d MMMM}` |
+  | `{clipboard}` | The text that was copied last |
+  | `{ask:Name}`, `{ask:Name=Ada}` | A value that Sextant asks for before it pastes, with a suggestion if you like. The same name is asked for once; up to 8 |
+  | `{cursor}` | Nothing, but the caret goes there |
+
 - **Live snippet expansion:** Disabled by default. When enabled in Settings, choose distinct keywords you would not type inside ordinary words, such as `;mail` or `;addr`.
 
 ## Settings and Themes
