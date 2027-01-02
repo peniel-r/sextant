@@ -140,11 +140,11 @@ Press <kbd>Ctrl</kbd>+<kbd>,</kbd>, search `sextant settings`, or right-click th
 
 Measured on the release build via `./build.ps1 bench` and enforced automatically on every `./build.ps1 check` against [`budgets.json`](budgets.json):
 
-| Metric | Measured (`0.1.5`) | Hard Budget ([`budgets.json`](budgets.json)) |
+| Metric | Measured (`0.1.6`) | Hard Budget ([`budgets.json`](budgets.json)) |
 | --- | ---: | ---: |
 | Private memory — hidden in tray | ~5.9 MB | 50 MB |
-| Private memory — open with app & file results | ~18.7 MB | 50 MB |
-| Private memory — 3,000 clips + 4K image preview | ~13.9 MB | 50 MB |
+| Private memory — open with app & file results | ~18.5 MB | 50 MB |
+| Private memory — 3,000 clips + 4K image preview | ~13.7 MB | 50 MB |
 | Idle CPU (share of one core) | < 0.16% (0.00% at rest) | 0.2% |
 | Shortcut to first rendered frame | ~18 ms | 100 ms |
 | Frame render time | ~9 ms | 12 ms |
