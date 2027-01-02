@@ -66,7 +66,9 @@ fn void draw_query(Box box) // On the surface of the list, without a well of its
 	add_part({ .action = FIELD, .role = FIELD, .box = { box.x, box.y, box.width, box.height - hair() }, .takes_focus = true }, "Search");
 	draw_icon(SEARCH, { box.x + 18, box.y, 24, box.height }, p.icon);
 
-	draw_line(&app.query, { box.x + 48, box.y + 12, box.width - 62, box.height - 24 }, hint_of(app.view), p, true);
+	float right = box.right() - 14;
+	if (app.view == CLIPBOARD) right = footer_button(FILTER, right + 4, true, { box.x, box.y + 8, box.width, 40 }, clips::FILTER_NAMES[app.filter.ordinal], "Ctrl+F") - 8;
+	draw_line(&app.query, { box.x + 48, box.y + 12, right - box.x - 48, box.height - 24 }, hint_of(app.view), p, true);
 }
 
 fn String hint_of(View view)
@@ -157,6 +159,7 @@ fn void draw_list(Box box)
 fn String nothing_text() // Why there is no result
 {
 	bool is_typed = app.query.str().trim().len > 0;
+	if (app.view == CLIPBOARD && app.filter != ALL && app.clips.all.len() > 0) return "Nothing of this kind. Ctrl+F shows the others";
 	if (app.view == CLIPBOARD) return is_typed ? "Nothing found" : keeps_clips() ? "What you copy from now on appears here" : "The clipboard history is turned off in the settings";
 	if (app.view == SNIPPETS) return is_typed ? "Nothing found" : "No snippets yet. Ctrl+N writes one";
 	Query q = query_now();
@@ -182,13 +185,18 @@ fn void draw_our_row(Box box, sz i) => @pool() // A clip, a snippet or a search 
 	String name = is_web
 		? string::tformat("Search %s for “%s”", query::ENGINE_NAMES[app.settings.web.ordinal], query_now().text)
 		: clip ? clip.title() : snippet.name;
-	ulong id = add_part({ .action = RESULT, .value = i, .role = ITEM, .box = box, .is_on = is_current, .takes_focus = true }, name);
+	ulong id = add_part({ .action = RESULT, .value = i, .role = ITEM, .box = box, .is_on = is_current, .takes_focus = true }, clip && clip.pinned ? string::tformat("%s, pinned", name) : name);
 	plate(id, box, 6, ROW, is_current);
 	uint muted = is_current ? p.on_accent : p.muted;
 	IconKind icon = is_web ? IconKind.GLOBE : clip ? icon_of_clip(clip) : IconKind.SNIPPET;
 	draw_icon(icon, { box.x + 8, box.y + 8, ICON, ICON }, is_current ? p.on_accent : p.icon, IN_ROW);
 	float right = box.right() - 12;
 	if (app.view == SEARCH) right = detail(is_web ? "Web" : "Snippet", right, box, muted) - 16;
+	if (clip && clip.pinned)
+	{
+		draw_icon(PIN, { right - 16, box.y, 16, box.height }, is_current ? p.on_accent : p.icon);
+		right -= 24;
+	}
 	if (snippet && snippet.keyword.len > 0) right = detail(snippet.keyword, right, box, muted) - 16;
 	float x = box.x + 52;
 	render::text(name, { x, box.y, right - x, box.height }, is_current ? p.on_accent : p.text, { .size = 14 });

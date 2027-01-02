@@ -112,12 +112,12 @@ fn void message(Box box, String text, uint color) // Never by color alone: it ha
 // ---- Icons, in the middle of a box. Those of Oxygen are files beside the program, as their license wants them to be
 // replaceable. Without the files there are lines of our own for the most important ones (W7)
 
-enum IconKind { SEARCH, WARNING, LINES, IMAGE, FILES, VIDEO, CLIPBOARD, SNIPPET, SLIDERS, GLOBE, KEYBOARD, RUN, PAINT, LAYERS, DROP, LETTER, CLOCK, DISK, RENAME, FOLDER }
+enum IconKind { SEARCH, WARNING, LINES, IMAGE, FILES, VIDEO, CLIPBOARD, SNIPPET, SLIDERS, GLOBE, KEYBOARD, RUN, PAINT, LAYERS, DROP, LETTER, CLOCK, DISK, RENAME, FOLDER, PIN }
 
 const String[(int)IconKind::len] ICON_FILES = {
 	"zoom", "dialog-warning", "format-justify-left", "viewimage", "document-multiple", "videoclip-amarok", "edit-paste", "text-field", "configure",
 	"internet-amarok", "configure-shortcuts", "system-run", "format-fill-color", "dialog-layers", "edit-opacity", "format-text-color", "clock",
-	"drive-harddisk", "edit-rename", "folder"
+	"drive-harddisk", "edit-rename", "folder", "window-pin"
 };
 const int IN_ROW = 22; // Next to an icon of an app, which has 32
 
@@ -229,6 +229,10 @@ fn void draw_lines(IconKind icon, Box box, uint color) // 12 px of drawing for 1
 			render::line(x + 0.5f, y - 5.3f, x + 2.6f, y - 1.8f, color, w);
 			render::line(x + 2.6f, y - 1.8f, x + 2.6f, y + 1.8f, color, w);
 			render::line(x + 2.6f, y + 1.8f, x + 0.5f, y + 5.3f, color, w);
+		case PIN:
+			render::outline({ x - 3.5f, y - 6.5f, 7, 7 }, color, 2, w);
+			render::line(x - 5.5f, y + 0.5f, x + 5.5f, y + 0.5f, color, w);
+			render::line(x, y + 0.5f, x, y + 6, color, w);
 		default: break; // The words next to it say enough
 	}
 }

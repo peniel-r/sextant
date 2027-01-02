@@ -20,7 +20,11 @@ struct Clip
 	int width;     // Of an image
 	int height;
 	ulong hash;    // Of all of it
+	long pinned;   // Its place among those that are pinned, from 1. 0: it is not
 }
+
+enum Filter { ALL, TEXT, LINKS, IMAGES, FILES }
+const String[(int)Filter::len] FILTER_NAMES = { "All kinds", "Only text", "Only links", "Only images", "Only files" };
 
 struct Clips
 {
@@ -69,12 +73,26 @@ fn void Clips.remove(&self, long id)
 
 fn Clip* Clips.too_old(&self, long now, long days, long most_bytes) // The next one that has to go, or null
 {
-	if (self.all.len() == 0) return null;
-	Clip* oldest = self.all.get_ref(0);
-	if (now - oldest.at > days * DAY || self.all.len() > MOST) return oldest;
+	Clip* oldest;
 	long bytes;
-	foreach (&clip : self.all) bytes += clip.bytes;
-	return bytes > most_bytes ? oldest : null;
+	sz count;
+	foreach (&clip : self.all)
+	{
+		if (clip.pinned) continue; // Stays, and takes no room from the others
+		if (!oldest) oldest = clip;
+		bytes += clip.bytes;
+		count++;
+	}
+	return oldest && (now - oldest.at > days * DAY || count > MOST || bytes > most_bytes) ? oldest : null;
+}
+
+fn void Clips.pin(&self, Clip* clip, bool is_on) // After those that are pinned already
+{
+	clip.pinned = 0;
+	if (!is_on) return;
+	long last;
+	foreach (&one : self.all) if (one.pinned > last) last = one.pinned;
+	clip.pinned = last + 1;
 }
 
 fn String beginning(String text) // As much as is kept in memory, without half a character
@@ -128,6 +146,27 @@ fn bool Clip.is_video(&self) // A single file that a player opens
 	return is_one;
 }
 
+fn bool Clip.is_link(&self) // Nothing but the address of a page
+{
+	if (self.kind != TEXT || self.has_file()) return false;
+	String text = self.text.trim();
+	bool is_web = text.starts_with("https://") || text.starts_with("http://");
+	foreach (c : text) if (c <= ' ') return false;
+	return is_web && !text.ends_with("://");
+}
+
+fn bool Clip.is_in(&self, Filter filter)
+{
+	switch (filter)
+	{
+		case ALL: return true;
+		case TEXT: return self.kind == TEXT && !self.is_link();
+		case LINKS: return self.is_link();
+		case IMAGES: return self.kind == IMAGE;
+		case FILES: return self.kind == FILES;
+	}
+}
+
 fn bool Clip.fits(&self, Name* typed)
 {
 	if (self.kind != IMAGE) return match::contains(self.text, typed);
@@ -144,6 +183,7 @@ fn String Clip.line(&self) // Temporary
 	out.tinit();
 	out.appendf(`{"id":%d,"at":%d,"kind":"%s","bytes":%d,"hash":"%x"`, self.id, self.at, KINDS[self.kind.ordinal], self.bytes, self.hash);
 	if (self.kind == IMAGE) out.appendf(`,"width":%d,"height":%d`, self.width, self.height);
+	if (self.pinned) out.appendf(`,"pinned":%d`, self.pinned);
 	if (self.text.len > 0)
 	{
 		out.append_string(`,"text":`);
@@ -204,6 +244,7 @@ fn void? Clips.read_line(&self, String line)
 			case "bytes": clip.bytes = member.value.to_long()!;
 			case "width": clip.width = member.value.to_int()!;
 			case "height": clip.height = member.value.to_int()!;
+			case "pinned": clip.pinned = member.value.to_long()!;
 			case "hash": clip.hash = json::read_string(tmem, member.value)!.to_ulong(16)!;
 			case "text": text = json::read_string(tmem, member.value)!;
 			case "kind":
@@ -219,10 +260,17 @@ fn void? Clips.read_line(&self, String line)
 		if (clip.id > self.last) self.last = clip.id; // Never used again: its file may still be there
 		return;
 	}
-	bool is_sound = kind >= 0 && clip.bytes >= text.len && clip.at >= 0;
+	bool is_sound = kind >= 0 && clip.bytes >= text.len && clip.at >= 0 && clip.pinned >= 0;
 	if (!is_sound) return json::DAMAGED~;
 	clip.kind = (ClipKind)kind;
 	files::set_text(&clip.text, text);
+	sz at = self.find(clip.id);
+	if (at >= 0 && self.all[at].at == clip.at) // It was only pinned or unpinned, so it is as old as before
+	{
+		files::set_text(&self.all[at].text, "");
+		self.all[at] = clip;
+		return;
+	}
 	self.remove(clip.id);
 	self.add(clip);
 }

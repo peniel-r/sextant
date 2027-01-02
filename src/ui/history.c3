@@ -1,6 +1,6 @@
 // The history of the clipboard: keeping it, its files, and pasting. Snippets are pasted here, too.
 module sextant::app;
-import sextant::clipboard, sextant::clips, sextant::files, sextant::look, sextant::match, sextant::pictures, sextant::render, sextant::shell, sextant::snippets, sextant::win;
+import sextant::clipboard, sextant::clips, sextant::files, sextant::look, sextant::match, sextant::pictures, sextant::render, sextant::shell, sextant::snippets, sextant::ui, sextant::win;
 import std::collections::list, std::io, std::math;
 
 const float SPLIT = 272; // Width of the list next to a preview
@@ -8,6 +8,7 @@ const float SPLIT = 272; // Width of the list next to a preview
 struct Paste // What the window still has to do
 {
 	bool is_wanted;
+	bool is_only_copied; // And not pressed into the other window
 	ClipKind kind;
 	String text; // Owned, as is the path of the file that has it, if there is one
 	String path;
@@ -112,7 +113,11 @@ fn void on_clip(uint number, Clip* fresh) => @pool() // Takes it over. null if t
 	defer mem::free(fresh);
 	String place = place_at(app.current);
 	Clip* same = app.clips.same_as(fresh);
-	if (same) drop_clip(same.id);
+	if (same)
+	{
+		fresh.pinned = same.pinned;
+		drop_clip(same.id);
+	}
 	app.clips.add(*fresh);
 	write_line(fresh.line());
 	drop_old_clips();
@@ -123,7 +128,12 @@ fn void on_clip(uint number, Clip* fresh) => @pool() // Takes it over. null if t
 
 fn void add_found_clips(Name* typed)
 {
-	foreach (i, &clip : app.clips.all) if (clip.fits(typed)) app.found.push({ .kind = CLIP, .at = i, .picked = i + 1 }); // The newest first
+	foreach (i, &clip : app.clips.all)
+	{
+		if (!clip.is_in(app.filter) || !clip.fits(typed)) continue;
+		// Those that are pinned, in their order, and then the newest first
+		app.found.push({ .kind = CLIP, .at = i, .group = clip.pinned ? 0 : 1, .picked = clip.pinned ? -clip.pinned : i + 1 });
+	}
 }
 
 fn void add_found_snippets(Name* typed)
@@ -145,7 +155,7 @@ fn Snippet* snippet_at(sz row)
 	return row >= 0 && row < app.found.len() && app.found[row].kind == SNIPPET ? app.snippets.all.get_ref(app.found[row].at) : null;
 }
 
-fn void paste(sz row) => @pool()
+fn void paste(sz row, bool is_only_copied = false) => @pool()
 {
 	Paste* p = &app.paste;
 	if (Snippet* one = snippet_at(row))
@@ -176,6 +186,7 @@ fn void paste(sz row) => @pool()
 		return;
 	}
 	p.is_wanted = true;
+	p.is_only_copied = is_only_copied;
 }
 
 fn void open_clip(Clip* clip) => @pool() // A video does not play here: that alone would need all of our memory
@@ -187,6 +198,33 @@ fn void open_clip(Clip* clip) => @pool() // A video does not play here: that alo
 		return;
 	}
 	report(string::tformat(shell::exists(clip.text) ? "%s could not be opened" : "%s is not there any more", clip.title()));
+}
+
+fn void pin(sz row) => @pool() // Or not any more
+{
+	Clip* clip = clip_at(row);
+	if (!clip) return;
+	String place = place_at(row);
+	app.clips.pin(clip, !clip.pinned);
+	write_line(clip.line());
+	search();
+	choose_place(place);
+	app.is_moved = true;
+}
+
+fn void choose_filter() => @pool() // With a menu of Windows (W8)
+{
+	app.wants_filter = false;
+	if (!app.is_open || app.view != CLIPBOARD) return;
+	Part* button = app.parts.find(ui::id_of(FILTER));
+	if (!button) return;
+	float scale = render::scale();
+	String[(int)Filter::len] names = clips::FILTER_NAMES;
+	sz chosen = win::choose(app.window, &names, app.filter.ordinal, (int)(button.box.right() * scale), (int)((button.box.bottom() + 2) * scale));
+	app.is_dirty = true;
+	if (chosen < 0 || !app.is_open || app.view != CLIPBOARD) return;
+	app.filter = (Filter)(int)chosen;
+	search();
 }
 
 fn void delete_one(sz row)

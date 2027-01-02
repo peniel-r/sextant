@@ -46,6 +46,8 @@ struct State
 	Shortcuts shortcuts;
 	bool must_save;  // The shortcuts and the snippets, at once
 	Clips clips;
+	Filter filter;     // Which kind of them is shown
+	bool wants_filter; // A menu has to open
 	bool is_reading_clip;
 	String clip_folder; // Where their files are. Owned
 	Paste paste;
@@ -176,6 +178,7 @@ fn void open(View view = SEARCH)
 	app.query.init("");
 	app.is_moved = false;
 	app.view = app.home = view;
+	app.filter = ALL;
 	app.slide.set(0);
 	app.recording.shown = 0;
 	app.pressed = app.hovered = 0;
@@ -509,6 +512,7 @@ fn void act(Part* part, bool by_mouse) // For the mouse and for screen readers
 		case REMOVE: remove_shortcut();
 		case CANCEL: end_recording();
 		case ACTIONS: want_actions();
+		case FILTER: app.wants_filter = true;
 		default: break;
 	}
 	if (by_mouse && app.view == SETTINGS) app.is_moved = false; // No ring after a click (W3)
@@ -715,6 +719,14 @@ fn bool on_key(win::Key key, bool control, bool shift)
 			if (!control || app.view != SNIPPETS) return false;
 			begin_editing(-1);
 			return true;
+		case LETTER_F:
+			if (!control || app.view != CLIPBOARD) return false;
+			app.wants_filter = true;
+			return true;
+		case LETTER_P:
+			if (!control || !clip_at(row)) return false;
+			pin(row);
+			return true;
 		case LETTER_E:
 			if (!control || app.view != SNIPPETS) return false;
 			edit_current();
@@ -732,9 +744,9 @@ fn bool on_key(win::Key key, bool control, bool shift)
 			return true;
 		case LETTER_C: // What is marked in the search field comes first
 			bool is_path = control && shift && app.view != SHORTCUTS && subject_of(row).has_place;
-			bool is_file = control && !shift && file_at(row) && app.query.selected().len == 0;
-			if (!is_path && !is_file) return edit_key(&app.query, key, control, shift);
-			copy_to_clipboard(row, is_path ? ClipKind.TEXT : ClipKind.FILES);
+			bool is_it = control && !shift && (file_at(row) || clip_at(row) || snippet_at(row)) && app.query.selected().len == 0;
+			if (!is_path && !is_it) return edit_key(&app.query, key, control, shift);
+			if (is_path) { copy_path(row); } else { copy_it(row); }
 			return true;
 		case UP: row = row > 0 ? row - 1 : app.found.len() - 1; // Around at both ends
 		case DOWN: row = row + 1 < app.found.len() ? row + 1 : 0;

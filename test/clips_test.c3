@@ -62,6 +62,58 @@ fn void old_and_large_clips_go() => @pool()
 	assert(!c.too_old(now, 90, 0));
 }
 
+fn void pinned_clips_stay() => @pool()
+{
+	Clips c;
+	defer c.free();
+	for (long id = 1; id <= 4; id++) c.add(clip_of(id, "aaaa", id));
+	c.pin(c.all.get_ref(1), true);
+	c.pin(c.all.get_ref(0), true);
+	test::eq(c.all[1].pinned, 1L);
+	test::eq(c.all[0].pinned, 2L);
+	long late = 1000 * clips::DAY;
+	test::eq(c.too_old(late, 90, 100).id, 3L);
+	assert(!c.too_old(5, 90, 8)); // Only the others take room
+	test::eq(c.too_old(5, 90, 7).id, 3L);
+	c.remove(3);
+	c.remove(4);
+	assert(!c.too_old(late, 90, 0));
+}
+
+fn void pinning_survives_the_file() => @pool()
+{
+	Clips c;
+	defer c.free();
+	for (long id = 1; id <= 3; id++) c.add(clip_of(id, "text", id));
+	String before = c.write();
+	assert(!before.contains("pinned"));
+	c.pin(c.all.get_ref(0), true);
+	String line = c.all[0].line();
+	Clips again;
+	defer again.free();
+	again.read(string::tformat("%s%s", before, line));
+	test::eq(again.write(), c.write()); // At its old place, so it is as old as before when it is unpinned
+	test::eq(again.all[0].pinned, 1L);
+	again.read(`{"id":2,"at":2,"kind":"text","bytes":4,"hash":"1","pinned":-3,"text":"text"}`);
+	test::eq(again.all[1].pinned, 0L);
+	c.all[0].at = 9; // Pasted again
+	again.read(c.all[0].line());
+	test::eq(again.all[2].id, 1L);
+}
+
+fn void each_clip_is_of_one_kind()
+{
+	foreach (text : (String[]) { "https://c3-lang.org", " http://a.b/c?d=e#f\n" }) assert(((Clip) { .text = text, .bytes = text.len }).is_link());
+	foreach (text : (String[]) { "", "https://", "see https://a.b", "https://a.b and more", "c3-lang.org", "ftp://a.b" }) assert(!((Clip) { .text = text, .bytes = text.len }).is_link());
+	foreach (clip : (Clip[]) { { .text = "a", .bytes = 1 }, { .text = "https://a.b", .bytes = 11 }, { .kind = IMAGE }, { .kind = FILES, .text = "https://a.b", .bytes = 11 } })
+	{
+		int count;
+		for (int i = 1; i < (int)Filter::len; i++) if (clip.is_in((Filter)i)) count++;
+		test::eq(count, 1);
+		assert(clip.is_in(ALL));
+	}
+}
+
 fn void finds_what_was_copied_before() => @pool()
 {
 	Clips c;

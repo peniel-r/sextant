@@ -29,6 +29,7 @@ fn Subject subject_of(sz row) => @pool()
 	{
 		s.kind = CLIP;
 		s.opens = clip.is_video();
+		s.is_pinned = clip.pinned != 0;
 	}
 	if (snippet_at(row)) s.kind = SNIPPET;
 	if (is_web_at(row)) s.kind = WEB;
@@ -90,8 +91,9 @@ fn void do_it(Deed deed, sz row) => @pool()
 		case OPEN: run(row);
 		case PASTE: paste(row);
 		case SHOW: show_place(row);
-		case COPY: copy_to_clipboard(row, FILES);
-		case COPY_PATH: copy_to_clipboard(row, TEXT);
+		case COPY: copy_it(row);
+		case COPY_PATH: copy_path(row);
+		case PIN: pin(row);
 		case RECYCLE:
 			File* file = file_at(row);
 			if (file && !shell::start_recycling(app.window, file.path)) report("Windows could not begin to move it");
@@ -131,6 +133,13 @@ fn void show_place(sz row) => @pool()
 	report("");
 	close();
 }
+
+fn void copy_it(sz row)
+{
+	if (file_at(row)) { copy_to_clipboard(row, FILES); } else { paste(row, true); }
+}
+
+fn void copy_path(sz row) => copy_to_clipboard(row, TEXT);
 
 fn void copy_to_clipboard(sz row, ClipKind kind) => @pool() // The file itself, or its path as text. The window closes, as it is wanted elsewhere
 {

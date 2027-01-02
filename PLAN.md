@@ -42,7 +42,8 @@ Chosen on 2027-01-01 after comparing with Tinycast 0.23. Its code is under the A
 
 14. [x] **Actions.** Ctrl+K or a right click shows what can be done with a result: show it in the Explorer, copy the file or its path, move it to the Recycle Bin, give an app a shortcut. The panel with all shortcuts moved to Ctrl+Shift+K.
     Tried with simulated keys and clicks, and through UI Automation: every action but Open and Paste, which do what Enter does, a file that is missing, and the menu at 100, 150 and 200%. Not tried yet: a file that does not fit into the bin, network drives, files that arrive while the menu is open, and a screen reader read aloud.
-15. [ ] **Clipboard, continued.** Pin clips, show only one kind, and copy without pasting.
+15. [x] **Clipboard, continued.** Pin clips (Ctrl+P), show only one kind (Ctrl+F), and copy without pasting (Ctrl+C), which works for snippets, too.
+    Tried with simulated keys: all of it, also after starting again, in light, dark and contrast at 100, 150 and 200%. Not tried yet: a pinned clip that gets too old in a real history, and a screen reader read aloud.
 16. [ ] **Placeholders in snippets.** Date, time, the clipboard, where the caret goes, and values that are asked for.
 17. [ ] **Calculator.** Numbers, units and dates while typing. No live currencies, as they need the network.
 18. [ ] **Windows itself.** Lock, sleep, volume and the like, and the pages of the Windows settings. What would be costly by mistake asks first.

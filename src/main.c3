@@ -244,7 +244,7 @@ fn void paste() // The window goes away first, so that the other one has the key
 	app::app.shown = 0;
 	hide_if_done();
 	if (app::app.previous) shell::bring_to_front(app::app.previous);
-	if (!clipboard::start_pasting(m.window, app::app.previous, p.kind, p.text, p.path)) tell_not_pasted();
+	if (!clipboard::start_pasting(m.window, p.is_only_copied ? null : app::app.previous, p.kind, p.text, p.path)) tell_not_pasted();
 }
 
 fn void tell_not_pasted() => win::notify(main_window.window, "It could not be put on the clipboard. Another app may be using it");
@@ -288,6 +288,7 @@ fn int run()
 		if (app::app.is_wanted) show_wanted();
 		if (app::app.paste.is_wanted) paste();
 		if (app::app.wants_choice) app::choose_value();
+		if (app::app.wants_filter) app::choose_filter();
 		if (app::app.wants_actions) app::ask_what_to_do();
 		if (app::app.must_save) save();
 		if (m.is_visible && (app::app.is_dirty || app::app.is_moving))

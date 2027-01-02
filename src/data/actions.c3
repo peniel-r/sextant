@@ -1,7 +1,7 @@
 // What can be done with a result, in the order of the menu. The first one is what Enter does. Knows nothing of windows.
 module sextant::actions;
 
-enum Deed { OPEN, PASTE, SHOW, COPY, COPY_PATH, RECYCLE, EDIT, NEW, DELETE, RECORD, REMOVE_KEYS, SHORTCUTS, LINE }
+enum Deed { OPEN, PASTE, SHOW, COPY, COPY_PATH, RECYCLE, PIN, EDIT, NEW, DELETE, RECORD, REMOVE_KEYS, SHORTCUTS, LINE }
 
 enum Kind { NOTHING, APP, FILE, CLIP, SNIPPET, WEB }
 
@@ -14,6 +14,7 @@ struct Subject
 	bool has_shortcut;
 	bool is_drive;       // Cannot be moved anywhere
 	bool opens;          // A clip that a player opens instead of being pasted
+	bool is_pinned;
 }
 
 struct Entry
@@ -41,6 +42,7 @@ fn Entry[] list_for(Subject* s) // Temporary
 	bool pastes = s.kind == SNIPPET || (s.kind == CLIP && !s.opens);
 	if (s.kind != NOTHING) add(all, &n, pastes ? Deed.PASTE : Deed.OPEN, pastes ? "&Paste" : "&Open", "Enter");
 	if (s.kind == CLIP && s.opens) add(all, &n, PASTE, "&Paste", "Ctrl+Enter");
+	if (s.kind == CLIP || s.kind == SNIPPET) add(all, &n, COPY, "&Copy", "Ctrl+C"); // Without pasting it
 	if (s.has_place)
 	{
 		add(all, &n, SHOW, "&Show in Explorer", s.kind == CLIP ? "" : "Ctrl+Enter"); // There it pastes
@@ -53,6 +55,7 @@ fn Entry[] list_for(Subject* s) // Temporary
 		add(all, &n, EDIT, "&Edit", "Ctrl+E");
 		add(all, &n, NEW, "&New", "Ctrl+N");
 	}
+	if (s.kind == CLIP) add(all, &n, PIN, s.is_pinned ? "Unp&in" : "P&in to the top", "Ctrl+P");
 	if ((s.kind == CLIP || s.kind == SNIPPET) && !s.is_in_search) add(all, &n, DELETE, "&Delete", "Shift+Del");
 	if (s.kind == APP)
 	{

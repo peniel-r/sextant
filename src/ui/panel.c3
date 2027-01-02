@@ -26,6 +26,7 @@ fn void show_view(View view) => @pool() // What was typed and chosen stays
 	String place = place_at(app.current);
 	bool is_back = view == app.home || app.view == EDIT;
 	app.view = view;
+	app.filter = ALL;
 	app.slide.set(is_back ? -VIEW_WAY : VIEW_WAY); // Deeper comes from the right
 	app.slide.aim(0, look::seconds_for(VIEW_WAY, app.look.is_animated));
 	app.is_dirty = true;

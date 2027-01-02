@@ -23,7 +23,7 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 - **Actions for every result** with <kbd>Ctrl</kbd>+<kbd>K</kbd> or a right click: show it in Explorer, copy the file or its path, move it to the Recycle Bin, or give an app a shortcut.
 - **Web search fallback** opens your query in your default browser with a selectable search engine (DuckDuckGo by default, plus Google, Brave Search, Bing, Kagi, Startpage, Wikipedia, GitHub, YouTube, or Off) — automatically first when nothing local matches, or web-only with `?`.
 - **Global shortcuts for apps**, including <kbd>CapsLock</kbd> combinations. Pressing an app's shortcut focuses its window if it is already open, or launches it.
-- **Clipboard history** for text, images, videos (still-frame preview), and file lists — kept locally for 90 days or up to 1 GB by default, with split-pane previews.
+- **Clipboard history** for text, images, videos (still-frame preview), and file lists — kept locally for 90 days or up to 1 GB by default, with split-pane previews. Pin what you need again and again, or show only text, links, images or files.
 - **Snippets** for reusable text blocks, searchable by name or keyword, with optional live keyword expansion as you type in any app.
 - **21 built-in themes** from Brim, with Windows 11 Acrylic, Glass, and Mica backdrops, adjustable transparency, and automatic contrast enforcement.
 - **Tiny and idle when unused**: ~500 KB static binary, Direct2D + DirectComposition rendering with no timers, 0% idle CPU between interactions, and strictly under [50 MB of private memory](budgets.json).
@@ -47,7 +47,8 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 | `?` + query | Search the web only with your chosen search engine |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd>, right click or the menu key | Show what can be done with the selected result |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Show the selected file or app in Explorer |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> | Copy the selected file (if no text is selected in the search field) / copy its path |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> | Copy the selected file, clip or snippet without pasting it (if no text is selected in the search field) / copy the path of a file |
+| <kbd>Ctrl</kbd>+<kbd>P</kbd> / <kbd>Ctrl</kbd>+<kbd>F</kbd> | In the clipboard history: pin the selected clip to the top, or unpin it / show only one kind |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> | Open the App Shortcuts panel (<kbd>Enter</kbd> records a shortcut for the selected app) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Open Settings (<kbd>←</kbd> and <kbd>→</kbd> cycle themes, backdrops, transparency, and text color live) |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>Ctrl</kbd>+<kbd>E</kbd> | In Snippets: create a new snippet or edit the selected one |
@@ -78,6 +79,7 @@ The symbolic icons are SVG files of KDE's [Oxygen](https://invent.kde.org/framew
 | `edit-paste`, `text-field`, `configure` | The built-in rows **Clipboard history**, **Snippets** and **Sextant settings** |
 | `internet-amarok` | Web search |
 | `format-justify-left`, `viewimage`, `document-multiple`, `videoclip-amarok` | Copied text, images, files and videos |
+| `window-pin` | Pinned clips |
 | `dialog-warning` | Shortcut conflicts and other messages, always with words |
 | `configure-shortcuts`, `system-run`, `format-fill-color`, `dialog-layers`, `edit-opacity`, `format-text-color`, `clock`, `drive-harddisk`, `edit-rename`, `internet-amarok`, `folder` | The rows of the settings, from top to bottom |
 
@@ -98,6 +100,7 @@ Type `clipboard` or `snippets` in the search bar to open either view, or assign 
 > - Lowering retention time or storage space deletes older clips immediately; choosing **Nothing** wipes the history on disk.
 
 - **Limits:** Plain text is pasted without rich formatting. Texts over 8 MB are skipped, and fuzzy search scans the first 1,000 bytes of each clip. Copied files are stored as paths rather than duplicated payloads, so deleted files can no longer be pasted.
+- **Pinned clips** are never deleted for their age or for space, and take none from the others. Only <kbd>Shift</kbd>+<kbd>Del</kbd>, or keeping **Nothing**, deletes them.
 - **Videos:** Copied video files display a decoded still frame in the preview pane (inline playback is intentionally omitted to stay under the [50 MB memory budget](docs/superpowers/specs/2026-12-30-sextant-design.md#measured-before-the-start)).
 - **Live snippet expansion:** Disabled by default. When enabled in Settings, choose distinct keywords you would not type inside ordinary words, such as `;mail` or `;addr`.
 

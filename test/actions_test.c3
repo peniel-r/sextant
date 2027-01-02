@@ -9,10 +9,10 @@ fn void each_kind_has_its_actions() => @pool()
 	test::eq(help::deeds({ .kind = APP, .is_in_search = true }), "OPEN RECORD LINE SHORTCUTS"); // Of the Store
 	test::eq(help::deeds({ .kind = WEB, .is_in_search = true }), "OPEN LINE SHORTCUTS");
 	test::eq(help::deeds({ .is_in_search = true }), "SHORTCUTS");
-	test::eq(help::deeds({ .kind = SNIPPET, .is_in_search = true }), "PASTE LINE SHORTCUTS");
-	test::eq(help::deeds({ .kind = SNIPPET }), "PASTE EDIT NEW DELETE");
-	test::eq(help::deeds({ .kind = CLIP }), "PASTE DELETE");
-	test::eq(help::deeds({ .kind = CLIP, .has_place = true, .opens = true }), "OPEN PASTE SHOW COPY_PATH DELETE");
+	test::eq(help::deeds({ .kind = SNIPPET, .is_in_search = true }), "PASTE COPY LINE SHORTCUTS");
+	test::eq(help::deeds({ .kind = SNIPPET }), "PASTE COPY EDIT NEW DELETE");
+	test::eq(help::deeds({ .kind = CLIP }), "PASTE COPY PIN DELETE");
+	test::eq(help::deeds({ .kind = CLIP, .has_place = true, .opens = true }), "OPEN PASTE COPY SHOW COPY_PATH PIN DELETE");
 	test::eq(help::deeds({ .kind = APP, .is_in_panel = true }), "RECORD");
 	test::eq(help::deeds({ .kind = APP, .is_in_panel = true, .has_shortcut = true }), "RECORD REMOVE_KEYS");
 	test::eq(help::deeds({ .is_in_panel = true }), "");
