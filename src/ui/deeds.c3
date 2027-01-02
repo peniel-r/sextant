@@ -1,13 +1,13 @@
 // What can be done with the chosen result: its menu, which is one of Windows (W8), and the doing.
 module sextant::app;
-import sextant::actions, sextant::clipboard, sextant::clips, sextant::files, sextant::picks, sextant::query, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win;
+import sextant::actions, sextant::clipboard, sextant::clips, sextant::files, sextant::picks, sextant::query, sextant::render, sextant::shell, sextant::shortcuts, sextant::system, sextant::ui, sextant::win;
 
 const Point FROM_THE_FOOTER = { -1, -1 };
 
 fn String path_of(sz row) // Temporary. The file that it is, or empty
 {
 	if (File* file = file_at(row)) return file.path.tcopy();
-	if (App* one = app_at(row)) return one.id.starts_with(OWN) ? "" : shell::program_of_app(one.id);
+	if (App* one = app_at(row)) return is_ours(one.id) ? "" : shell::program_of_app(one.id);
 	Clip* clip = clip_at(row);
 	return clip && clip.kind == FILES && !clip.has_file() && !clip.text.contains("\n") ? clip.text.tcopy() : "";
 }
@@ -18,6 +18,8 @@ fn Subject subject_of(sz row) => @pool()
 	if (App* one = app_at(row))
 	{
 		s.kind = APP;
+		Command* command = command_at(row);
+		s.runs = command && command.act != PAGE;
 		s.has_shortcut = app.shortcuts.of_app(one.id) != null;
 	}
 	if (File* file = file_at(row))

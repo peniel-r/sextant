@@ -48,7 +48,8 @@ Chosen on 2027-01-01 after comparing with Tinycast 0.23. Its code is under the A
     Tried in a text field of Windows, pasted from the window and with keywords typed there, with simulated keys. Not tried yet: where the caret goes in Office, browsers, terminals and editors that indent by themselves, more than 8 values, and a screen reader read aloud.
 17. [x] **Calculator.** Numbers, units and dates while typing. No live currencies, as they need the network.
     Tried with simulated keys: a number, a unit and a date, copied and pasted into a text field of Windows. Not tried yet: a PC that writes numbers with a comma (only its tests), and a screen reader read aloud.
-18. [ ] **Windows itself.** Lock, sleep, volume and the like, and the pages of the Windows settings. What would be costly by mistake asks first.
+18. [x] **Windows itself.** Lock, sleep, volume and the like, and the pages of the Windows settings. What would be costly by mistake asks first.
+    Tried for real: mute and volume, and the question before shutting down. The addresses of the pages were compared with the list that Windows has. Not tried yet, as a test only pretends them: lock, sleep, hibernate, turning off the screen, signing out, restarting, shutting down and emptying the Recycle Bin. Nor opening a page, the keys for music, and a shortcut for one of these.
 19. [ ] **Windows that are open.** Find one by its title and switch to it.
 
 ## Budgets that `check` enforces

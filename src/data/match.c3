@@ -115,6 +115,28 @@ fn int score_word(Name* name, char[] word) @private // 0: does not fit
 	return best > 0 ? best : 0;
 }
 
+// Whether every word of what was typed is the beginning of one of these, with at least three letters
+fn bool begins_words(Name* words, Name* typed)
+{
+	const int LEAST = 3;
+	int from;
+	bool has_one;
+	for (int at = 0; at <= typed.length; at++)
+	{
+		if (at < typed.length && typed.letters[at] != ' ') continue;
+		if (at > from)
+		{
+			char[] word = typed.letters[from:at - from];
+			bool is_there;
+			for (int i = 0; i + (int)word.len <= words.length; i++) if (words.begins(i) && words.letters[i:word.len] == word) is_there = true;
+			if (word.len < LEAST || !is_there) return false;
+			has_one = true;
+		}
+		from = at + 1;
+	}
+	return has_one;
+}
+
 // Every word of what was typed has to fit. More is better, 0 does not fit
 fn int score(Name* name, Name* typed)
 {

@@ -8,6 +8,8 @@ struct App
 	String name; // Owned, as is the id
 	String id;   // Its name in the Apps folder
 	Name key;
+	Name words;    // That also find it. Only for what Windows itself can do
+	bool is_system;
 	void* picture; // Belongs to render
 	Tone tone;
 	bool is_asked; // Its icon is on its way, or there is none

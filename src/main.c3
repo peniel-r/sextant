@@ -1,6 +1,6 @@
 // The window and its messages. It draws only when something has changed, and otherwise sleeps until Windows wakes it.
 module sextant;
-import sextant::accessible, sextant::app, sextant::clipboard, sextant::clips, sextant::files, sextant::index, sextant::keys, sextant::look, sextant::render, sextant::settings, sextant::shell;
+import sextant::accessible, sextant::app, sextant::clipboard, sextant::clips, sextant::files, sextant::index, sextant::keys, sextant::look, sextant::render, sextant::settings, sextant::shell, sextant::system;
 import sextant::win, std::os::win32, std::io, std::math, std::sort;
 
 struct Main
@@ -16,6 +16,7 @@ struct Main
 	String folder;     // Of the settings
 	bool is_apart;     // --data: with settings of its own, next to an installed one
 	bool is_quiet;     // --quiet: does not take the focus, and stays when it loses it. For tests
+	bool is_asking;    // A question is shown, and nothing else until it is answered
 	bool is_bench;
 	bool takes_keys;   // --keys: with --data, shortcuts work all the same
 	bool takes_clips;  // --clipboard: with --data, what is copied is kept all the same
@@ -201,6 +202,7 @@ fn void reopen() // The device was lost
 fn void show(View view = SEARCH)
 {
 	Main* m = &main_window;
+	if (m.is_asking) return;
 	win::Window front = win::front();
 	if (front != m.window) app::app.previous = front;
 	put_in_place();
@@ -249,6 +251,29 @@ fn void paste() // The window goes away first, so that the other one has the key
 	if (!clipboard::start_pasting(m.window, p.is_only_copied ? null : app::app.previous, p.kind, p.text, p.path, p.left)) tell_not_pasted();
 }
 
+fn void do_command() => @pool() // What Windows itself can do
+{
+	Main* m = &main_window;
+	Command* command = system::find(app::app.command.tcopy());
+	files::set_text(&app::app.command, "");
+	if (!command) return;
+	bool is_pretended = app::app.is_apart && !command.is_harmless(); // Then the window says so
+	if (!command.stays() && !is_pretended)
+	{
+		app::close();
+		app::app.shown = 0;
+		hide_if_done();
+	}
+	if (command.question().len > 0)
+	{
+		m.is_asking = true;
+		bool is_wanted = win::ask(command.question());
+		m.is_asking = false;
+		if (!is_wanted) return;
+	}
+	app::obey(command);
+}
+
 fn void tell_not_pasted() => win::notify(main_window.window, "It could not be put on the clipboard. Another app may be using it");
 
 fn void draw()
@@ -289,6 +314,7 @@ fn int run()
 		}
 		if (app::app.is_wanted) show_wanted();
 		if (app::app.paste.is_wanted) paste();
+		if (app::app.command.len > 0) do_command();
 		if (app::app.wants_choice) app::choose_value();
 		if (app::app.wants_placeholder) app::choose_placeholder();
 		if (app::app.wants_filter) app::choose_filter();
@@ -348,6 +374,9 @@ fn Win32_LRESULT on_message(win::Window window, Win32_UINT message, Win32_WPARAM
 			return 0;
 		case win::WM_ICONS:
 			app::on_icons((Icons*)(uptr)l);
+			return 0;
+		case win::WM_NOT_DONE:
+			app::on_not_done((Act)(int)w);
 			return 0;
 		case win::WM_CLIPBOARDUPDATE:
 			app::on_copied();

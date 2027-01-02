@@ -7,6 +7,7 @@ fn void each_kind_has_its_actions() => @pool()
 	test::eq(help::deeds({ .kind = FILE, .is_in_search = true, .has_place = true, .is_drive = true }), "OPEN SHOW COPY COPY_PATH LINE SHORTCUTS");
 	test::eq(help::deeds({ .kind = APP, .is_in_search = true, .has_place = true, .has_shortcut = true }), "OPEN SHOW COPY_PATH RECORD REMOVE_KEYS LINE SHORTCUTS");
 	test::eq(help::deeds({ .kind = APP, .is_in_search = true }), "OPEN RECORD LINE SHORTCUTS"); // Of the Store
+	test::eq(actions::list_for(&&(Subject) { .kind = APP, .is_in_search = true, .runs = true })[0].text, "&Run");
 	test::eq(help::deeds({ .kind = WEB, .is_in_search = true }), "OPEN LINE SHORTCUTS");
 	test::eq(help::deeds({ .kind = SUM, .is_in_search = true }), "COPY PASTE LINE SHORTCUTS");
 	test::eq(help::deeds({ .is_in_search = true }), "SHORTCUTS");

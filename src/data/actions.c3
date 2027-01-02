@@ -15,6 +15,7 @@ struct Subject
 	bool is_drive;       // Cannot be moved anywhere
 	bool opens;          // A clip that a player opens instead of being pasted
 	bool is_pinned;
+	bool runs;           // Windows does something, and nothing opens
 }
 
 struct Entry
@@ -45,7 +46,7 @@ fn Entry[] list_for(Subject* s) // Temporary
 		add(all, &n, PASTE, "&Paste", "Ctrl+Enter");
 	}
 	bool pastes = s.kind == SNIPPET || (s.kind == CLIP && !s.opens);
-	if (s.kind != NOTHING && s.kind != SUM) add(all, &n, pastes ? Deed.PASTE : Deed.OPEN, pastes ? "&Paste" : "&Open", "Enter");
+	if (s.kind != NOTHING && s.kind != SUM) add(all, &n, pastes ? Deed.PASTE : Deed.OPEN, pastes ? "&Paste" : s.runs ? "&Run" : "&Open", "Enter");
 	if (s.kind == CLIP && s.opens) add(all, &n, PASTE, "&Paste", "Ctrl+Enter");
 	if (s.kind == CLIP || s.kind == SNIPPET) add(all, &n, COPY, "&Copy", "Ctrl+C"); // Without pasting it
 	if (s.has_place)

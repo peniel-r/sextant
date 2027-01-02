@@ -56,6 +56,7 @@ struct State
 	void* preview;
 	Point preview_size;
 	bool waits_for_preview;
+	String command; // That Windows has to do. Owned
 	Sum sum; // If what was typed is a calculation
 	Snippets snippets;
 	Edit[placeholders::MOST_ASKED] fields; // Of the snippet that is written, or the values for one
@@ -152,7 +153,7 @@ fn void stop()
 	app.clips.free();
 	app.snippets.free();
 	foreach (&edit : app.fields) edit.free();
-	foreach (text : (String*[]) { &app.trouble, &app.wanted, &app.answered, &app.dragged, &app.clip_folder, &app.paste.text, &app.paste.path, &app.asking.text, &app.asking.name, &app.sum.shown, &app.sum.plain, &app.recording.app, &app.recording.name, &app.recording.problem }) files::set_text(text, "");
+	foreach (text : (String*[]) { &app.trouble, &app.wanted, &app.answered, &app.dragged, &app.clip_folder, &app.paste.text, &app.paste.path, &app.asking.text, &app.asking.name, &app.sum.shown, &app.sum.plain, &app.command, &app.recording.app, &app.recording.name, &app.recording.problem }) files::set_text(text, "");
 	app = {};
 }
 
@@ -229,6 +230,7 @@ fn void on_apps(Apps* fresh) => @pool() // Takes them over
 	}
 	app.has_apps = true;
 	add_own(fresh);
+	add_system(fresh);
 	foreach (&one : *fresh)
 	{
 		App* old = find_app(one.id);
@@ -337,7 +339,7 @@ fn void ask_for_icons() => @pool() // Of the rows that can be seen
 		App* one = app_at(i);
 		File* file = file_at(i);
 		if (!one && !file) continue;
-		if (one ? one.picture || one.is_asked || one.id.starts_with(OWN) : file.picture || file.is_asked) continue;
+		if (one ? one.picture || one.is_asked || is_ours(one.id) : file.picture || file.is_asked) continue;
 		if (one) one.is_asked = true;
 		if (file) file.is_asked = true;
 		places[count++] = place_at(i);
@@ -371,7 +373,7 @@ fn void search()
 			Found found = { .at = i };
 			if (typed.len > 0)
 			{
-				found.score = match::score(&one.key, &wanted);
+				found.score = score_of(one, &wanted);
 				if (found.score == 0) continue;
 				found.score += app.picks.bonus(small, one.id);
 			}
@@ -383,6 +385,7 @@ fn void search()
 			{
 				found.picked = app.picks.last_of(one.id); // What was used last comes first
 			}
+			if (one.is_system && typed.len == 0 && found.picked == 0) continue; // There are too many of them
 			app.found.push(found);
 		}
 	};
@@ -494,6 +497,11 @@ fn void run(sz row)
 		View view = view_of(one.id);
 		app.query.init("");
 		show_view(view);
+		return;
+	}
+	if (one.is_system)
+	{
+		want_command(one.id);
 		return;
 	}
 	if (!shell::start_app(one.id))

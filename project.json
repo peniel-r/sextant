@@ -8,7 +8,7 @@
   "target": "windows-x64",
   "x86cpu": "baseline",
   "wincrt": "static",
-  "linked-libraries": ["user32", "gdi32", "shell32", "ole32", "oleaut32", "advapi32", "dwmapi", "d3d11", "dxgi", "d2d1", "dwrite", "dcomp", "imm32", "shcore"],
+  "linked-libraries": ["user32", "gdi32", "shell32", "ole32", "oleaut32", "advapi32", "dwmapi", "d3d11", "dxgi", "d2d1", "dwrite", "dcomp", "imm32", "shcore", "powrprof"],
   "targets": {
     "debug": { "type": "executable", "name": "sextant-debug", "build-dir": "build/obj-debug", "opt": "O0", "win-subsystem": "windows" },
     "release": { "type": "executable", "name": "sextant", "build-dir": "build/obj-release", "opt": "Os", "safe": true, "panic-msg": true, "win-subsystem": "windows" },

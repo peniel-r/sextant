@@ -22,6 +22,7 @@ One small standalone executable instead of Flow Launcher, AutoHotkey, and Ditto.
 - **Finds files and folders** through the Windows Search index, or automatically through [Everything](https://www.voidtools.com) when it is running for instant whole-drive results. Drag any file result straight into another app.
 - **Actions for every result** with <kbd>Ctrl</kbd>+<kbd>K</kbd> or a right click: show it in Explorer, copy the file or its path, move it to the Recycle Bin, or give an app a shortcut.
 - **Calculator** while you type: `12% of 80`, `sqrt(2)*3`, `5 ft 3 in in cm`, `72 f in c`, `today + 3 weeks`, `days until 24 dec`. <kbd>Enter</kbd> copies the result, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> pastes it. It uses the decimal mark of Windows, `GB` counts in thousands and `GiB` in 1024s, gallons, pints and cups are those of the US, and there are no currencies, as those would need the network.
+- **Windows itself**: lock, sleep, turn off the screen, sign out, restart, shut down, empty the Recycle Bin, volume and music, and over 60 pages of the Windows settings, also by other words (`reboot`, `wifi`, `dark mode`). Signing out, restarting, shutting down and emptying the bin ask first. Each can have a global shortcut.
 - **Web search fallback** opens your query in your default browser with a selectable search engine (DuckDuckGo by default, plus Google, Brave Search, Bing, Kagi, Startpage, Wikipedia, GitHub, YouTube, or Off) — automatically first when nothing local matches, or web-only with `?`.
 - **Global shortcuts for apps**, including <kbd>CapsLock</kbd> combinations. Pressing an app's shortcut focuses its window if it is already open, or launches it.
 - **Clipboard history** for text, images, videos (still-frame preview), and file lists — kept locally for 90 days or up to 1 GB by default, with split-pane previews. Pin what you need again and again, or show only text, links, images or files.
@@ -84,6 +85,7 @@ The symbolic icons are SVG files of KDE's [Oxygen](https://invent.kde.org/framew
 | `format-justify-left`, `viewimage`, `document-multiple`, `videoclip-amarok` | Copied text, images, files and videos |
 | `window-pin` | Pinned clips |
 | `formula` | Calculator |
+| `system-lock-screen`, `system-suspend`, `system-hibernate`, `system-log-out`, `system-reboot`, `system-shutdown`, `trash-empty`, `player-volume`, `player-volume-muted`, `media-playback-start`, `media-skip-forward`, `media-skip-backward` | What Windows itself can do. The pages of its settings have `configure` |
 | `dialog-warning` | Shortcut conflicts and other messages, always with words |
 | `configure-shortcuts`, `system-run`, `format-fill-color`, `dialog-layers`, `edit-opacity`, `format-text-color`, `clock`, `drive-harddisk`, `edit-rename`, `internet-amarok`, `folder` | The rows of the settings, from top to bottom |
 

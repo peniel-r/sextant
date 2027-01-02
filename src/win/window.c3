@@ -26,6 +26,7 @@ const uint WM_PREVIEW = 0x800A;  // l: clipboard::Preview*
 const uint WM_NOT_PASTED = 0x800B; // The clipboard could not be had
 const uint WM_EXPAND = 0x800C;     // The keyword of a snippet was typed. w: its place in the list
 const uint WM_RECYCLED = 0x800D;   // l: shell::Recycled*
+const uint WM_NOT_DONE = 0x800E;   // w: the Act that Windows did not do
 const uint WM_CLIPBOARDUPDATE = 0x31D;
 const uint WM_CONTEXTMENU = 0x7B;
 
@@ -82,6 +83,15 @@ fn void start_com() => ole_initialize(null); // For the shell, for dragging and 
 fn void say(String text) => @pool()
 {
 	win32::messageBoxW(null, text.to_temp_wstring()!!, "Sextant".to_temp_wstring()!!, 0x10);
+}
+
+fn bool ask(String text) => @pool() // Not done unless the user says so: Cancel is chosen at first
+{
+	const uint OK_OR_CANCEL = 1;
+	const uint WARNING = 0x30;
+	const uint SECOND_BUTTON = 0x100;
+	const uint IN_FRONT = 0x10000 | 0x40000;
+	return win32::messageBoxW(null, text.to_temp_wstring()!!, "Sextant".to_temp_wstring()!!, OK_OR_CANCEL | WARNING | SECOND_BUTTON | IN_FRONT) == 1;
 }
 
 fn bool is_down(Key key) => win32::getKeyState((int)key) < 0;

@@ -1,6 +1,6 @@
 // The panel with the shortcuts of apps, recording one, and what happens when it is pressed.
 module sextant::app;
-import sextant::files, sextant::keys, sextant::look, sextant::placeholders, sextant::render, sextant::shell, sextant::shortcuts, sextant::ui, sextant::win;
+import sextant::files, sextant::keys, sextant::look, sextant::placeholders, sextant::render, sextant::shell, sextant::system, sextant::shortcuts, sextant::ui, sextant::win;
 import sextant::clipboard, sextant::clips, sextant::snippets, std::collections::list, std::math;
 
 enum View { SEARCH, SHORTCUTS, CLIPBOARD, SNIPPETS, EDIT, SETTINGS, ASK }
@@ -190,6 +190,11 @@ fn void on_shortcut(sz i) // Its place in the list
 	{
 		app.wanted_view = view_of(one.app);
 		app.is_wanted = true;
+		return;
+	}
+	if (one.app.starts_with(system::PREFIX))
+	{
+		want_command(one.app);
 		return;
 	}
 	if (app.is_open) close();
